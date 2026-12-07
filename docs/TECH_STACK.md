@@ -1,0 +1,60 @@
+# Technology Stack Evaluation — K-pop Machine Learning
+
+Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untuk memastikan kesesuaian dengan tujuan portfolio, penelitian, skalabilitas ~100 pengguna, dan kesiapan open source.
+
+---
+
+## 1. Ringkasan Status Teknologi
+
+| Kategori | Teknologi | Status | Alasan Utama |
+| :--- | :--- | :--- | :--- |
+| **Frontend** | Next.js, TypeScript, Tailwind CSS | `RECOMMENDED` | Standar industri, SSR/SEO baik, *type-safety* kuat |
+| **Backend** | Python, FastAPI | `RECOMMENDED` | Ekosistem satu bahasa dengan ML, performa tinggi, auto-docs OpenAPI |
+| **Machine Learning** | Python, Pandas, NumPy, Scikit-learn | `RECOMMENDED` | Matang untuk data tabular, mudah diaudit, minim *over-engineering* |
+| **Database** | PostgreSQL | `RECOMMENDED` | Relasional kuat, integritas data tinggi, mendukung time-series dasar |
+| **Model Storage** | Joblib | `RECOMMENDED` | Standar serialisasi Scikit-learn, ringan untuk skala MVP |
+| **Dataset Storage** | CSV dan/atau Parquet | `RECOMMENDED` | CSV untuk transparansi/inspeksi manusia; Parquet untuk efisiensi skema & tipe data |
+
+---
+
+## 2. Evaluasi Detail per Layer
+
+### 2.1 Frontend: Next.js + TypeScript + Tailwind CSS (`RECOMMENDED`)
+- **Kesesuaian:** Sangat sesuai untuk portfolio full-stack modern. TypeScript mencegah bug struktur data saat mengonsumsi respons API prediksi dan perbandingan album.
+- **Trade-off:**
+  - *Pro:* Ekosistem luas, dukungan SSR/SSG untuk halaman ranking dan perbandingan publik, Tailwind mempercepat pembuatan UI responsif.
+  - *Kontra:* Kompleksitas App Router vs Pages Router dan manajemen state sisi klien perlu dijaga tetap sederhana agar tidak *over-engineered* untuk 3 fitur MVP.
+- **Alternatif:** Vite + React SPA (lebih sederhana namun kurang optimal untuk SEO halaman publik) atau Streamlit (cepat untuk prototipe ML, namun kurang kuat untuk portfolio full-stack modern).
+
+### 2.2 Backend: Python + FastAPI (`RECOMMENDED`)
+- **Kesesuaian:** Memungkinkan *sharing* tipe data/skema dan logika preprocessing antara pipeline ML (Python) dan API serving tanpa jembatan antar-bahasa (seperti Node.js memanggil skrip Python via subprocess).
+- **Trade-off:**
+  - *Pro:* Validasi otomatis dengan Pydantic, dokumentasi Swagger/OpenAPI otomatis, dukungan async I/O untuk memanggil API eksternal (Spotify/YouTube/MusicBrainz).
+  - *Kontra:* Python memiliki keterbatasan *concurrency* CPU-bound (GIL), namun untuk inferensi model tabular ringan pada ~100 pengguna hal ini tidak menjadi hambatan.
+- **Alternatif:** Django REST Framework (terlalu berat jika tidak memakai Django Admin/ORM penuh) atau Next.js API Routes (tidak cocok untuk menjalankan model Scikit-learn secara native).
+
+### 2.3 Machine Learning: Python + Pandas + NumPy + Scikit-learn (`RECOMMENDED`)
+- **Kesesuaian:** Dataset penjualan album K-pop berbentuk **tabular** berukuran kecil hingga menengah (ratusan hingga ribuan baris rilis album). Scikit-learn sangat ideal untuk membangun baseline linear hingga *gradient boosting* dengan `Pipeline` dan `ColumnTransformer` yang rapi.
+- **Trade-off:**
+  - *Pro:* Mengurangi risiko *data leakage* melalui `Pipeline`, mudah direproduksi, ringan saat inferensi.
+  - *Kontra:* Jika nanti membutuhkan algoritma *gradient boosting* lanjutan (seperti LightGBM atau XGBoost), perlu tambahan library di luar Scikit-learn murni (evaluasi dilakukan setelah EDA — `PENDING`).
+- **Catatan:** Deep Learning (PyTorch/TensorFlow) dinilai **tidak tepat** (`NOT APPLICABLE` untuk MVP) karena ukuran dataset tabular tidak mencukupi dan rentan *overfitting*.
+
+### 2.4 Database: PostgreSQL (`RECOMMENDED`)
+- **Kesesuaian:** Data K-pop memiliki relasi jelas (Artist → Album → Songs → Observations → Rankings) yang membutuhkan *foreign keys*, *unique constraints*, dan *check constraints* untuk menjaga keandalan data.
+- **Trade-off:**
+  - *Pro:* ACID compliance, tipe data kaya (`DATE`, `NUMERIC`, `JSONB` untuk metadata fleksibel), dan performa query analitik/ranking yang baik.
+  - *Kontra:* Memerlukan manajemen migrasi skema (misalnya Alembic).
+- **Alternatif:** SQLite (terlalu terbatas untuk konkurensi tulis dan deployment multi-layanan di masa depan) atau NoSQL/MongoDB (lemah dalam integritas relasional dan agregasi ranking).
+
+### 2.5 Model Storage: Joblib (`RECOMMENDED`)
+- **Kesesuaian:** Cocok untuk menyimpan objek `sklearn.pipeline.Pipeline` berukuran kecil-menengah bersama file pendamping `metadata.json`.
+- **Trade-off:**
+  - *Pro:* Tidak memerlukan server MLflow/registry berat pada fase awal.
+  - *Kontra:* File `.joblib` (berbasis pickle) **terikat pada versi Python dan Scikit-learn** serta tidak boleh dimuat dari sumber yang tidak tepercaya karena risiko keamanan eksekusi kode.
+- **Mitigasi:** Pin versi library secara ketat dan simpan checksum SHA-256 pada tabel `model_versions`.
+
+### 2.6 Dataset Storage: CSV dan/atau Parquet (`RECOMMENDED`)
+- **Strategi Hibrid yang Disarankan:**
+  - **CSV** untuk dataset mentah hasil kurasi manual atau ekspor yang perlu mudah diperiksa manusia dan kompatibel dengan Git/diff.
+  - **Parquet** untuk *processed ML datasets* karena mempertahankan tipe data (tanggal, float, kategori) secara presisi dan lebih cepat dibaca Pandas.
