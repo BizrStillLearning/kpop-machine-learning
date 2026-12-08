@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan alur kerja training offline, penanganan *missing data*, strategi validasi temporal, kandidat algoritma, dan mekanisme *model versioning*.
 
-> **Status:** Tahap perencanaan (`RECOMMENDED` / `PENDING`). Belum ada model yang dilatih pada tahap discovery ini.
+> **Status (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)**. Berdasarkan strategi *Staged Development* dan hasil audit data, pelatihan model ditunda hingga Stage 3 (*ML Research*) menemukan dataset historis penjualan fisik yang legal, lengkap, dan bebas *data leakage* (lihat [DATA_DOCUMENTATION.md](DATA_DOCUMENTATION.md)).
 
 ---
 

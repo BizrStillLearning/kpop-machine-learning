@@ -1,58 +1,33 @@
 # Deployment Plan — K-pop Machine Learning
 
-Dokumen ini menguraikan strategi *deployment* awal yang realistis dan hemat biaya untuk skala ~100 pengguna (`CONFIRMED`), dengan fokus pada kemudahan pemeliharaan.
+Dokumen ini menguraikan arsitektur *deployment* untuk skala awal ~100 pengguna (`CONFIRMED`) serta pemilihan provider konkret yang masih berstatus **`PENDING`**.
 
-> **Status:** Perencanaan (`RECOMMENDED` / `PENDING`). Belum ada infrastruktur yang dijalankan atau di-deploy pada tahap ini.
-
----
-
-## 1. Arsitektur Deployment Target (`RECOMMENDED`)
-
-Untuk ~100 pengguna awal dan tujuan portfolio/penelitian, proyek tidak memerlukan Kubernetes atau orkestrasi terdistribusi yang mahal.
-
-| Komponen | Opsi Deployment yang Direkomendasikan | Status |
-| :--- | :--- | :--- |
-| **Frontend (Next.js)** | Vercel (atau container Node.js di VPS yang sama) | `RECOMMENDED` |
-| **Backend API (FastAPI)** | Docker container di VPS tunggal / PaaS (Railway / Render / Fly.io) | `RECOMMENDED` |
-| **Database (PostgreSQL)** | Managed PostgreSQL (Supabase / Neon / RDS kecil) atau container terkelola dengan backup otomatis | `RECOMMENDED` |
-| **Model Artifacts (`.joblib`)** | Bundled di image/volume read-only Backend atau Object Storage (S3/R2) untuk skala lebih lanjut | `RECOMMENDED` |
+> **Catatan Tahapan:** Pada **Stage 1–2**, sistem hanya men-deploy **Frontend (Next.js)**, **Backend API + Ingestion Jobs (FastAPI/Python)**, dan **PostgreSQL**. Penyimpanan serta *serving* artefak model ML (`.joblib`) berstatus **`DEFERRED` hingga Stage 4**.
 
 ---
 
-## 2. Manajemen Environment & Konfigurasi
+## 1. Arsitektur Deployment (`CONFIRMED`)
 
-Pemisahan tiga environment standar:
-1. **`local` (Development):** Menggunakan PostgreSQL lokal (Docker) dan dataset sampel terkurasi.
-2. **`staging` (Opsional / Pre-release):** Menguji migrasi Alembic dan model versi baru sebelum *active*.
-3. **`production` (Portfolio Live):** HTTPS wajib aktif di seluruh endpoint publik.
-
-### Environment Variables Utama yang Dibutuhkan
-- `DATABASE_URL` (koneksi PostgreSQL)
-- `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` (hanya di backend/ingestion)
-- `YOUTUBE_API_KEY` (hanya di backend/ingestion)
-- `MUSICBRAINZ_USER_AGENT` (format: `AppName/Version (contact@email)`)
-- `MODEL_ARTIFACT_DIR` (path direktori artefak `.joblib`)
-- `ALLOWED_ORIGINS` (daftar domain frontend untuk CORS)
+- **Arsitektur Hosting (`CONFIRMED`):** **PaaS Terpisah**:
+  - **Frontend:** Vercel (`RECOMMENDED`).
+  - **Backend API:** Railway, Render, atau alternatif PaaS yang relevan (`RECOMMENDED`).
+  - **PostgreSQL:** Neon atau Supabase (`RECOMMENDED`).
+- **Scheduler (`CONFIRMED`):** **Scheduled Cron jobs** (pilihan implementasi: **GitHub Actions** atau **PaaS Cron**).
+- **Environment & Keamanan:** Pemisahan `local` vs `production`; HTTPS wajib; seluruh *secrets* (`DATABASE_URL`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `MUSICBRAINZ_USER_AGENT`, `ALLOWED_ORIGINS`) disimpan pada *environment variables* terenkripsi.
 
 ---
 
-## 3. Strategi Rilis Model ML ke Produksi (`RECOMMENDED`)
+## 2. Pemilihan Provider Konkret (`PENDING` Evaluasi Teknis)
 
-1. Model dilatih **secara offline** (di mesin lokal atau CI/CD runner terjadwal), bukan di dalam server API yang sedang melayani trafik.
-2. Artefak `.joblib` + `metadata.json` diverifikasi checksum SHA-256-nya dan diunggah ke penyimpanan artefak.
-3. Metadata versi didaftarkan ke tabel `model_versions` dengan `is_active = FALSE`, diuji melalui endpoint validasi, lalu diaktifkan (`is_active = TRUE`).
-4. Rollback model cukup dilakukan dengan mengembalikan flag `is_active = TRUE` ke `model_version` sebelumnya.
+Provider konkret **belum dikunci** sebelum evaluasi biaya, batas penggunaan (*free tier limits*), *cold start*, konektivitas, dan kompatibilitas *deployment*:
 
----
+### 2.1 Hosting Provider Backend & Database (`PENDING`)
+- **Kriteria Evaluasi:**
+  1. **Biaya & Batas Free Tier:** Jam aktif bulanan, batas *compute/RAM*, dan batas penyimpanan PostgreSQL.
+  2. **Cold Start:** Layanan *free tier* PaaS sering menidurkan container setelah idle, menyebabkan latensi awal 10–30 detik.
+  3. **Konektivitas & Pooling:** Dukungan SSL wajib ke Neon/Supabase dan kompatibilitas IPv4/IPv6.
+- **Rekomendasi Sementara (`RECOMMENDED`):** Vercel (Frontend) + Render/Railway (Backend) + Neon/Supabase (PostgreSQL), dengan verifikasi *free-tier limits* sebelum Stage 2 rilis.
 
-## 4. Monitoring, Logging, & Backup (`RECOMMENDED`)
-
-- **Structured Logging:** Backend FastAPI mencatat log JSON (latensi endpoint, error rate, `model_version` yang melayani prediksi, serta sisa kuota/error dari API eksternal).
-- **Scheduled Jobs:** Job sinkronisasi YouTube wajib memastikan kepatuhan *refresh/purge* 30 hari (`expires_at`).
-- **Database Backup:** Snapshot harian otomatis untuk PostgreSQL agar data kurasi penjualan fisik dan riwayat observasi tidak hilang.
-
----
-
-## 5. Keputusan Terbuka (`PENDING`)
-
-- Pemilihan penyedia hosting final (VPS tunggal vs PaaS seperti Render/Railway + Vercel) menunggu persetujuan anggaran/preferensi pemilik proyek.
+### 2.2 Implementasi Scheduler Cron (`PENDING`)
+- **Pilihan:** **GitHub Actions** (terjadwal via `cron` workflow) vs **PaaS Cron** (bawaan platform backend).
+- **Rekomendasi Sementara (`RECOMMENDED`):** **GitHub Actions** untuk fleksibilitas tanpa biaya tambahan, dengan catatan memantau *schedule drift* dan akses jaringan ke database terkelola.

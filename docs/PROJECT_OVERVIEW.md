@@ -2,78 +2,58 @@
 
 ## 1. Ringkasan Eksekutif
 
-**K-pop Machine Learning** adalah proyek baru (*greenfield*) yang bertujuan membangun platform analitik dan machine learning untuk mengeksplorasi serta memprediksi performa album K-pop berdasarkan data historis yang dapat diverifikasi. Proyek ini dirancang dengan skala awal sekitar 100 pengguna dengan fokus utama pada **penelitian, keandalan data, kualitas rekayasa perangkat lunak, dan portfolio**.
+**K-pop Machine Learning** adalah proyek *greenfield* untuk membangun platform analitik performa album K-pop yang transparan dan berbasis sumber data terverifikasi, sekaligus menjadi wadah riset machine learning untuk prediksi penjualan album. Dengan target skala awal ~100 pengguna, proyek ini memprioritaskan **kualitas rekayasa perangkat lunak, keandalan data, kepatuhan kebijakan platform, dan integritas metodologis**.
 
 ---
 
-## 2. Tujuan Proyek (`CONFIRMED`)
+## 2. Strategi Pengembangan: Staged Development (`CONFIRMED`)
 
-1. **Portfolio Teknis:** Menunjukkan kemampuan praktis end-to-end dalam Machine Learning Engineering, Data Engineering, Backend, dan Frontend development.
-2. **Eksplorasi Ilmiah & Domain:** Menguji kelayakan pemodelan machine learning untuk memprediksi penjualan album fisik K-pop serta menyusun sistem ranking performa yang objektif.
-3. **Keterverifikasian Data:** Hanya menggunakan sumber data yang jelas asal-usulnya, dapat diverifikasi, dan menghormati ketentuan penggunaan serta lisensi.
-4. **Maintainability & Open Source Readiness:** Membangun arsitektur bersih, terdokumentasi dengan baik, dan siap dibuka sebagai proyek open source di masa depan.
-
----
-
-## 3. Ruang Lingkup MVP (`CONFIRMED`)
-
-MVP memiliki **tepat tiga fitur utama**:
-
-1. **Album Sales Prediction**
-   - Prediksi akumulasi penjualan album fisik **7 hari pertama** pascarilis.
-   - Prediksi akumulasi penjualan album fisik **30 hari pertama** pascarilis.
-   - Kedua horizon diperlakukan sebagai target prediksi terpisah pada tahap awal.
-2. **Album Comparison**
-   - Perbandingan dua atau lebih album menggunakan metrik yang benar-benar tersedia dan dapat dibandingkan secara adil (metadata, penjualan fisik, metrik Spotify, metrik YouTube).
-3. **Top Albums This Month**
-   - Ranking bulanan gabungan berdasarkan penjualan fisik, performa Spotify, dan performa YouTube.
-   - Transparan dalam metodologi, normalisasi, penanganan data kosong, serta pemisahan status *month-to-date* dan *finalized*.
-
-### Di Luar Ruang Lingkup MVP (`NOT APPLICABLE` untuk fase ini)
-- Autentikasi pengguna kompleks, sistem pembayaran, atau langganan komersial.
-- Prediksi real-time streaming detik-ke-detik atau *automated trading/betting analytics*.
-- Rekomendasi lagu berbasis audio/user personalization.
-- Scraping otomatis tanpa izin terhadap platform tertutup.
+1. **Stage 1 — Data Foundation (`CONFIRMED`):** Membangun fondasi integrasi, *ingestion*, validasi, normalisasi, dan penyimpanan data dari MusicBrainz API, Spotify Web API, dan YouTube Data API v3.
+2. **Stage 2 — Core Application (`CONFIRMED`):** Mengembangkan dua fitur aktif: **Album Comparison** dan **Top Albums This Month**.
+3. **Stage 3 — ML Research (`CONFIRMED` / `DEFERRED`):** Melanjutkan penelitian dataset legal, EDA, penilaian kualitas data, baseline model, eksperimen, dan evaluasi secara terpisah.
+4. **Stage 4 — ML Integration (`CONFIRMED` / `DEFERRED`):** Mengintegrasikan model ke aplikasi hanya setelah dataset dan evaluasi memenuhi kriteria kelayakan.
 
 ---
 
-## 4. Target Pengguna & Skala (`CONFIRMED`)
+## 3. Ruang Lingkup Fitur (`CONFIRMED`)
 
-- **Target Skala:** ~100 pengguna awal.
-- **Profil Pengguna:**
-  - *Recruiter / Reviewer Teknis:* Menilai kualitas arsitektur, dokumentasi, dan metodologi ML.
-  - *Peneliti / Analis Musik K-pop:* Mengamati tren penjualan, membandingkan album, dan meninjau metodologi ranking.
-  - *Penggemar K-pop:* Melihat perbandingan performa album dan ranking bulanan yang transparan.
+### Active Development (Stage 2)
+1. **Album Comparison (`CONFIRMED`):** Membandingkan 2–4 album melalui `POST /api/v1/albums/compare` menggunakan metadata dan metrik platform yang tersedia, lengkap dengan atribusi sumber, waktu pembaruan, dan *disclaimer* metrik.
+2. **Top Albums This Month (`CONFIRMED`):** **Engagement-Based Digital Popularity / Engagement Ranking** (bukan *physical sales ranking*) dengan bobot **50% Spotify / 50% YouTube**, normalisasi *Percentile Rank*, dan kebijakan **Complete Data Default** (Main Ranking vs Partial Ranking berlabel `PARTIAL SCORE`).
+
+### Deferred Features (Stage 3–4 — `DEFERRED`)
+3. **Album Sales Prediction — 7 Days (`DEFERRED`):** Tetap menjadi tujuan jangka panjang; dilarang diimplementasikan pada Stage 1–2.
+4. **Album Sales Prediction — 30 Days (`DEFERRED`):** Tetap menjadi tujuan jangka panjang; penjualan bulan kalender tidak boleh dianggap sebagai penjualan 30 hari pertama pascarilis.
+
+### Di Luar Ruang Lingkup (`NOT APPLICABLE`)
+- Autentikasi pengguna kompleks, sistem pembayaran, atau platform komersial skala besar.
+- Kurasi manual wajib atas data penjualan fisik pada Stage 2.
+- *Web scraping* otomatis tanpa izin terhadap situs tertutup (Hanteo/Circle/fan-aggregators).
 
 ---
 
-## 5. Daftar Keputusan Terkonfirmasi vs Rekomendasi vs Pending
+## 4. Ringkasan Status Keputusan
 
-| Topik | Keputusan / Posisi | Status |
+| Topik | Posisi / Keputusan | Status |
 | :--- | :--- | :--- |
-| Fitur MVP | Tepat 3 fitur: Album Sales Prediction, Album Comparison, Top Albums This Month | `CONFIRMED` |
-| Horizon Prediksi | 7 hari dan 30 hari pascarilis sebagai target terpisah | `CONFIRMED` |
-| Dimensi Ranking Bulanan | Gabungan Penjualan Fisik, Spotify, dan YouTube | `CONFIRMED` |
-| Bobot Ranking (60/25/15) | Penjualan fisik 60%, Spotify 25%, YouTube 15% | `RECOMMENDED` |
-| Kebijakan Missing Data Ranking | Penanganan jika salah satu platform tidak tersedia | `PENDING` |
-| Sumber Utama Target Penjualan Fisik | Pemilihan antara Hanteo Chart vs Circle Chart sebagai ground truth 7-hari & 30-hari | `PENDING` |
-| Technology Stack | Next.js + FastAPI + PostgreSQL + Scikit-learn + Joblib | `RECOMMENDED` |
-| Lisensi Open Source | Pemilihan lisensi repositori (misal MIT atau Apache-2.0) | `PENDING` |
+| Strategi Pengembangan | Staged Development (Stage 1 → 4) | `CONFIRMED` |
+| Fitur Aktif (Stage 2) | Album Comparison & Top Albums This Month | `CONFIRMED` |
+| Prediksi Penjualan 7 Hari & 30 Hari | Ditunda ke Stage 3–4 (tetap tujuan jangka panjang) | `DEFERRED` |
+| Ranking Weights | 50% Spotify, 50% YouTube (*Digital Popularity / Engagement Ranking*) | `CONFIRMED` |
+| Ranking Normalization | *Percentile Rank* (detail *ties* & *min cohort size* masih `PENDING`) | `CONFIRMED` / `PENDING` |
+| Missing-Data Policy | *Complete Data Default* (Main Ranking) + Partial Ranking (`PARTIAL SCORE`, tanpa nilai `0`) | `CONFIRMED` |
+| Physical Sales Policy | Tidak dipakai di Stage 2; tetap potensi riset Stage 3 | `CONFIRMED` |
+| Ranking Definition | *Engagement-Based Ranking* (seluruh katalog aktif; YouTube pakai $\Delta$ views antar-snapshot) | `CONFIRMED` |
+| Database Additions | Penambahan entitas `album_videos` dan `ranking_runs` | `CONFIRMED` |
+| Album Comparison API | `POST /api/v1/albums/compare` (JSON body, 2–4 album, unik, UUID) | `CONFIRMED` |
+| Hosting & Scheduler | Arsitektur PaaS terpisah & Scheduled Cron jobs (provider konkret `PENDING`) | `CONFIRMED` / `PENDING` |
+| Repository License | **MIT License** (*source code* proyek saja; tidak mencakup data/API pihak ketiga) | `CONFIRMED` |
+| Technology Stack | Next.js + TypeScript, Python + FastAPI, PostgreSQL, Pandas/NumPy, Scikit-learn, Joblib | `RECOMMENDED` |
 
 ---
 
-## 6. Risiko Utama & Strategi Mitigasi Awal
+## 5. Risiko Utama & Mitigasi
 
-1. **Keterbatasan Akses Data Penjualan Fisik (Tinggi):**
-   - *Temuan:* Circle Chart dan Hanteo Chart **tidak menyediakan public developer API**.
-   - *Risiko:* Kesulitan memperoleh data historis dan pembaruan berkala secara legal dan terstruktur.
-   - *Mitigasi:* Audit dataset historis terbuka (misalnya Kaggle dengan verifikasi lisensi) untuk baseline riset, serta merancang alur kurasi data terstruktur/CSV import dengan atribusi sumber yang jelas.
-2. **Metodologi Chart Berbeda (Tinggi):**
-   - *Temuan:* Hanteo mengukur *B2C retail sales* (toko tersertifikasi), sedangkan Circle Chart mengukur *B2B wholesale shipments*.
-   - *Risiko:* Mencampur angka keduanya dalam satu target prediksi akan merusak validitas model.
-   - *Mitigasi:* Memisahkan sumber data di level skema database dan mendefinisikan sumber target secara eksplisit.
-3. **Keterbatasan Metrik Spotify & Aturan Caching YouTube (Sedang):**
-   - *Temuan:* Spotify Web API tidak menyediakan jumlah streaming aktual (hanya *popularity score* 0–100), dan YouTube API membatasi penyimpanan/caching data di atas 30 hari tanpa audit kepatuhan.
-   - *Mitigasi:* Dokumentasi transparan bahwa Spotify popularity bukan jumlah stream, serta merancang kebijakan retensi dan refresh data YouTube sesuai ToS.
-4. **Data Leakage pada Prediksi Time-Series (Tinggi):**
-   - *Mitigasi:* Menerapkan *temporal validation split* dan melarang penggunaan fitur pascarilis untuk memprediksi penjualan pada saat rilis.
+1. **Kepatuhan Retensi Data YouTube API (Tinggi):** YouTube API Services Developer Policies melarang penyimpanan statistik *Non-Authorized Data* lebih dari 30 hari kalender tanpa *refresh* atau penghapusan. *Mitigasi:* Desain retensi ephemeral ≤ 30 hari untuk data mentah YouTube (`VALID`/`STALE`/`EXPIRED`/`UNAVAILABLE`) sambil memverifikasi kepatuhan penuh penyimpanan skor turunan sebelum implementasi (`PENDING`).
+2. **Keterbatasan Metrik Spotify (Sedang):** Spotify `popularity` (0–100) bukan jumlah stream aktual, tidak punya histori resmi, dan endpoint `audio-features` diblokir di *Development Mode*. *Mitigasi:* Membangun snapshot harian mandiri dan menampilkan *disclaimer* eksplisit di UI/API.
+3. **Risiko Scope Creep ke ML Prematur (Sedang):** *Mitigasi:* Pemisahan tegas Stage 1–2 vs Stage 3–4 (`DEFERRED`).

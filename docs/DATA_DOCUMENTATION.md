@@ -1,6 +1,6 @@
 # Data Documentation — K-pop Machine Learning
 
-Dokumen ini merangkum hasil riset sumber data eksternal, metode akses resmi, lisensi, batasan teknis, serta aturan integritas data yang berlaku pada proyek ini.
+Dokumen ini merangkum hasil riset sumber data eksternal serta **hasil audit kelayakan dataset historis** (*Dataset Audit & Data Feasibility Phase*) untuk ketiga fitur MVP.
 
 ---
 
@@ -9,84 +9,93 @@ Dokumen ini merangkum hasil riset sumber data eksternal, metode akses resmi, lis
 1. **Pemisahan Dimensi Metrik:** Penjualan album fisik, metrik streaming/popularitas audio, dan engagement video adalah entitas yang berbeda dan **tidak boleh disamakan**.
 2. **Spotify Popularity Score ≠ Jumlah Stream:** Skor popularitas Spotify (0–100) adalah metrik algoritmik berbasis volume dan *recency*, bukan angka jumlah streaming aktual.
 3. **YouTube Views ≠ Penjualan Album Fisik:** Jumlah tayangan video adalah metrik engagement video, bukan indikator langsung pembelian album fisik.
-4. **Kepatuhan Hukum & ToS:** Proyek ini **tidak melakukan scraping tanpa izin** terhadap platform yang melarang akses otomatis dalam *Terms of Service*-nya.
-5. **Status Verifikasi:** Sumber atau dataset yang belum diaudit kelengkapan dan lisensinya ditandai sebagai `PENDING` atau `UNVERIFIED`.
+4. **Monthly Sales ≠ First-30-Day Sales:** Penjualan bulan kalender (tanggal 1 s.d. akhir bulan) tidak boleh disamakan dengan akumulasi 30 hari pertama sejak tanggal rilis ($T_0$ s.d. $T_0+30$).
+5. **Kepatuhan Hukum & ToS:** Proyek ini **tidak melakukan scraping tanpa izin** dan tidak menggunakan dataset dengan lisensi tidak jelas untuk rilis open source.
 
 ---
 
-## 2. Ringkasan Riset Sumber Data
+## 2. Audit Sumber Data & Dataset Kandidat
 
-| Sumber | Kategori | API Publik | Autentikasi | Lisensi / ToS Utama | Status Kelayakan |
+### 2.1 Tabel Penilaian Kandidat Dataset Penjualan Album
+
+Kriteria penilaian: (1) Legalitas & Lisensi, (2) Kredibilitas Sumber, (3) Kelengkapan Data, (4) Konsistensi Metodologi, (5) Cakupan Historis, (6) Kesesuaian Target 7 Hari, (7) Kesesuaian Target 30 Hari, (8) Keberlanjutan Jangka Panjang.
+
+| Kandidat Sumber / Dataset | Pemilik & URL | Lisensi | Asal Data & Cakupan | Temuan Kualitas & Keterbatasan | Status Audit |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Circle Chart** | Penjualan Fisik (B2B Shipments) | Tidak Ada | N/A (B2B Partnership) | Hak cipta KMCA; dilarang scraping/redistribusi massal komersial | `PENDING` (Akses legal terbatas) |
-| **Hanteo Chart** | Penjualan Fisik (B2C Retail) | Tidak Ada | N/A (B2B Partnership) | Hak cipta Hanteo Global; dilarang scraping otomatis | `PENDING` (Akses legal terbatas) |
-| **Spotify Web API** | Streaming / Katalog Audio | Ada (REST v1) | OAuth 2.0 (Client Credentials) | Spotify Developer Terms; pembatasan *Development Mode* | `CONFIRMED` (Dengan batasan) |
-| **YouTube Data API v3** | Engagement Video | Ada (REST v3) | API Key / OAuth 2.0 | Google/YouTube API ToS; aturan caching max 30 hari | `CONFIRMED` (Dengan batasan) |
-| **MusicBrainz API** | Metadata Artis/Album/Lagu | Ada (WS v2) | Tidak perlu key (wajib `User-Agent`) | Core Data: **CC0 1.0 Public Domain** | `CONFIRMED` |
-| **Dataset Kaggle** | Dataset Historis | Unduh File / Kaggle API | Akun / Token Kaggle | Bervariasi per dataset (CC0, CC BY, atau Unknown) | `PENDING` (Perlu audit per dataset) |
+| **Kaggle: Kpop 4th gen Sales** | *daffa shiddiq* (`hakeem`) — `https://www.kaggle.com/datasets/hakeem/kpop-4th-gen-sales` | **Unknown** (tidak dicantumkan) | Tidak terdokumentasi jelas; 11 grup gen-4 (2017–2021), ~4.44 KB, 7 kolom (`Artist`, `title`, `date`, `country`, `sales`, `peak_chart`) | Sampel terlalu kecil, bias seleksi ekstrem (hanya 11 grup gen-4), mencampur wilayah (`KOR`/`JPN`), tidak memisahkan jendela 7d vs 30d, lisensi tidak aman untuk open source. | **`REJECTED`** |
+| **Kaggle: KPop Online Merchandise Prices** | `ericwan` — `https://www.kaggle.com/datasets/ericwan/kpop-online-merchandise-prices` | **CC0: Public Domain** | Harga ritel merchandise/album dari toko resmi (JYP, SM, dll.) | Tidak berisi volume penjualan album fisik sama sekali (hanya harga produk). | **`REJECTED`** (untuk target penjualan) |
+| **Studi Akademis XGBoost K-pop Sales (2025/2026)** | *Jurnal Riset Matematika* (artikel riset) | Artikel publik; dataset mentah **tidak dipublikasikan** | Penjualan historis agensi besar (HYBE, SM, JYP, YG) + YouTube/sosmed/Naver | Tidak ada repositori dataset terbuka yang dapat diunduh dan diverifikasi secara independen. | **`UNVERIFIED`** |
+| **Figshare: `KPOP DATA.xlsx`** | DOI `10.6084/m9.figshare.12093648` | Terbuka (Figshare) | Data survei perilaku konsumen/fandom media sosial | Merupakan data survei kuesioner, bukan data historis penjualan album fisik. | **`REJECTED`** |
+| **GitHub: `EX3exp/Kpop-lyric-datasets`** | `EX3exp` (GitHub) | Terbuka (cek repo) | >25.000 lagu & lirik dari chart bulanan Melon (2000–2023) | Berisi lirik dan metadata chart digital Melon, bukan penjualan album fisik. | **`REJECTED`** (untuk target penjualan fisik) |
+| **GitHub: `charliezcr/Kpop-Data-Analysis` & `importdata/kpop-analysis`** | Komunitas GitHub | Bervariasi / Tidak terstandardisasi | Analisis bisnis agensi & data survei | Tidak menyediakan ground truth penjualan fisik 7-hari / 30-hari terverifikasi beserta lisensi redistribusi jelas. | **`UNVERIFIED`** |
+| **Wikipedia: List of best-selling albums in South Korea** | Wikimedia / Kontributor (`en.wikipedia.org`) | **CC BY-SA 4.0** | Agregasi kumulatif dari Circle/Gaon & MIAK | Hanya mencakup album terlaris sepanjang masa (*survivorship bias* berat), tidak memiliki data 7 hari atau 30 hari pascarilis, dan tidak mencakup artis kecil/menengah. | **`REJECTED`** (untuk ML target; hanya referensi kumulatif) |
+| **Circle Chart (Official Web)** | KMCA — `https://circlechart.kr` | Hak cipta KMCA; dilarang scraping massal | *Wholesale shipments* (B2B) mingguan, bulanan, tahunan | Kredibilitas tertinggi untuk B2B shipments, namun **tidak ada public API**. Bulanan memakai bulan kalender (bukan 30 hari sejak rilis). | **`PARTIALLY VERIFIED`** (Terbatas akses manual/B2B) |
+| **Hanteo Chart (Official Web)** | Hanteo Global — `https://www.hanteochart.com` | Hak cipta Hanteo Global; dilarang scraping | *Retail sales* (B2C) real-time/harian/mingguan (*First-Week / Chodong*) | Kredibilitas tertinggi untuk penjualan 7 hari (*Chodong*), namun **tidak ada public API** dan dilarang scraping. | **`PARTIALLY VERIFIED`** (Terbatas akses manual/B2B) |
+| **Situs Arsip Fan (Soridata, Korean Sales, Kpopping)** | Pengelola independen | Hak cipta situs masing-masing; tidak berlisensi open data | Agregasi sekunder dari Circle/Hanteo | Tidak memiliki lisensi redistribusi untuk proyek open source; dilarang melakukan scraping otomatis tanpa izin. | **`REJECTED`** (untuk ingestion otomatis/open source) |
 
 ---
 
-## 3. Analisis Detail Setiap Sumber Data
+## 3. Audit Kelayakan Target Machine Learning
 
-### 3.1 Circle Chart (sebelumnya Gaon Chart)
-- **Website Resmi:** `https://circlechart.kr` (dioperasikan oleh Korea Music Content Association / KMCA).
-- **Metodologi Data:** Mengukur **pengiriman grosir (*wholesale shipments* / B2B)** dari distributor/agensi ke toko ritel domestik dan internasional, termasuk penyesuaian retur stok di akhir periode.
-- **Ketersediaan API:** **Tidak ada public developer API**. Akses data resmi skala besar hanya melalui kemitraan B2B dengan KMCA.
-- **Frekuensi Pembaruan:** Mingguan, bulanan, dan tahunan (tidak berfokus pada *real-time* harian).
-- **Lisensi & Batasan:** Dilindungi hak cipta KMCA. Scraping otomatis massal dan redistribusi tanpa izin tertulis melanggar ketentuan penggunaan. Referensi manual non-komersial/penelitian wajib mencantumkan atribusi ke Circle Chart / KMCA.
-- **Risiko:** Tidak adanya API resmi menjadi hambatan utama untuk pembaruan otomatis (*automated ingestion*).
+### 3.1 Target 7 Hari (*First-Week Physical Album Sales*)
+- **Definisi Domain:** Dalam industri K-pop, jendela 7 hari pertama pascarilis ($T_0$ s.d. $T_0+6$) sesuai dengan metrik **Hanteo First-Week Sales (*Chodong*)**.
+- **Hasil Audit Data:**
+  - Secara konseptual, definisi pengukuran 7 hari sangat konsisten di Hanteo Chart.
+  - **Namun, saat ini TIDAK ADA dataset terbuka berlisensi jelas** (di Kaggle, akademis, atau GitHub) yang menyediakan data historis *Chodong* dalam jumlah memadai (ratusan–ribuan album lintas agensi/generasi) beserta fitur pra-rilis ($t \le T_0$).
+  - Data Hanteo hanya dapat diakses secara legal melalui kemitraan B2B atau pencatatan kurasi manual terbatas untuk keperluan riset non-komersial dengan atribusi.
+- **Status Kelayakan Target 7 Hari:** **`NO-GO`** untuk langsung masuk ke tahap EDA/training saat ini (dapat ditinjau ulang menjadi `CONDITIONAL GO` hanya jika pemilik proyek menyetujui penyusunan dataset kurasi manual secara legal dan non-komersial).
 
-### 3.2 Hanteo Chart
-- **Website Resmi:** `https://www.hanteochart.com` (dioperasikan oleh Hanteo Global).
-- **Metodologi Data:** Mengukur **penjualan ritel aktual ke konsumen (*B2C retail sales*)** secara *real-time* dari jaringan toko tersertifikasi (*Hanteo Family* seperti Ktown4u, Aladin, Yes24, dll.). Populer untuk metrik *First-Week Sales (Chodong)*.
-- **Ketersediaan API:** **Tidak ada public developer API**. Akses resmi hanya melalui perjanjian lisensi B2B dengan Hanteo Global.
-- **Frekuensi Pembaruan:** Real-time / harian, mingguan, dan bulanan.
-- **Lisensi & Batasan:** Data eksklusif dan dilindungi ToS Hanteo Global. Penggunaan *unofficial wrapper/scraper* berisiko melanggar ToS dan sering rusak akibat perubahan frontend.
-- **Perbedaan Krusial dengan Circle Chart:** Angka Hanteo dan Circle **tidak identik**. Circle sering lebih tinggi pada awal rilis karena menghitung stok yang dikirim ke toko (belum tentu terjual ke konsumen), sedangkan Hanteo hanya menghitung transaksi di toko tersertifikasi. **Keduanya tidak boleh dicampur tanpa pemisahan label sumber.**
-
-### 3.3 Spotify Web API
-- **Dokumentasi Resmi:** `https://developer.spotify.com/documentation/web-api`
-- **Autentikasi:** OAuth 2.0 **Client Credentials Flow** (`POST https://accounts.spotify.com/api/token`) untuk akses server-to-server terhadap metadata katalog publik (artis, album, track). *Client Secret* wajib disimpan hanya di backend.
-- **Rate Limits & Mode Akses:**
-  - Mengembalikan `HTTP 429 Too Many Requests` jika melebihi batas laju.
-  - Aplikasi baru berada di **Development Mode** (maksimal 5 *allowlisted users* untuk alur user-auth, serta pembatasan kuota).
-  - **Pembatasan Endpoint Penting:** Berdasarkan perubahan kebijakan Spotify untuk aplikasi baru/Development Mode, endpoint seperti `audio-features`, `audio-analysis`, `recommendations`, dan `related-artists` mengembalikan `403 Forbidden` kecuali aplikasi memiliki persetujuan *Extended Quota*.
-- **Metrik yang Tersedia & Keterbatasannya:**
-  - `popularity` (0–100 pada objek track dan artist): Skor algoritmik berbasis total pemutaran dan *recency*, dengan *lag* beberapa hari. **Bukan jumlah stream absolut.**
-  - `followers.total` pada objek artist.
-  - **Tidak ada histori time-series resmi** dari API; proyek harus mengumpulkan *snapshot* harian secara mandiri sejak sistem berjalan.
-
-### 3.4 YouTube Data API v3
-- **Dokumentasi Resmi:** `https://developers.google.com/youtube/v3`
-- **Quota Calculator:** `https://developers.google.com/youtube/v3/determine_quota_cost`
-- **Autentikasi:** Google Cloud API Key (untuk data publik) atau OAuth 2.0.
-- **Rate Limits & Kuota:**
-  - Kuota default: **10.000 unit/hari** per proyek (reset tengah malam Pacific Time).
-  - `search.list` dibatasi ketat (100 panggilan/hari atau biaya kuota tinggi), sedangkan `videos.list` (mengambil `statistics`: `viewCount`, `likeCount`, `commentCount`) hanya memakan **1 unit per panggilan** dan mendukung batch hingga 50 ID video per request.
-  - *Strategi Efisien (`RECOMMENDED`):* Simpan ID video resmi secara terkurasi di database, lalu gunakan `videos.list` untuk pembaruan statistik berkala.
-- **Lisensi & Aturan Penyimpanan (KRITIS):**
-  - YouTube API Services ToS melarang penyimpanan/caching konten dan metadata API lebih dari **30 hari** tanpa penyegaran (*refresh*), kecuali memenuhi ketentuan audit kepatuhan tertentu untuk metrik publik agregat.
-  - Wajib menampilkan atribusi YouTube dan tautan kebijakan privasi Google sesuai *branding guidelines*.
-
-### 3.5 MusicBrainz API
-- **Dokumentasi Resmi:** `https://musicbrainz.org/doc/MusicBrainz_API` (`https://musicbrainz.org/ws/2/`)
-- **Autentikasi:** Tidak memerlukan API key, namun **wajib** menyertakan header `User-Agent` yang deskriptif (nama aplikasi, versi, dan kontak).
-- **Rate Limits:** Maksimal rata-rata **1 request per detik** per alamat IP. Melebihi batas ini memicu `503 Service Unavailable`.
-- **Lisensi:** Data inti (artis, rilis, track, label) berlisensi **CC0 1.0 Universal (Public Domain)** — sangat ideal untuk proyek open source dan *local caching*. Data pelengkap tertentu (anotasi, tag, rating) dan dokumentasi wiki berlisensi CC BY-NC-SA.
-- **Kelengkapan K-pop:** Cukup baik untuk kanonikalisasi ID (`MBID`), namun kelengkapan detail edisi fisik K-pop (jumlah versi album, *photobook*, dll.) masih perlu divalidasi (`PENDING`).
-
-### 3.6 Dataset Historis Kaggle
-- **Status:** `PENDING` / `UNVERIFIED` (perlu pemilihan dan audit kandidat dataset spesifik).
-- **Kriteria Audit Sebelum Digunakan:**
-  1. Memverifikasi lisensi dataset di Kaggle (prioritaskan `CC0` atau `CC BY` dengan atribusi jelas; hindari dataset berlisensi `Unknown` untuk rilis open source).
-  2. Memastikan asal angka penjualan (apakah Hanteo, Circle/Gaon, atau campuran).
-  3. Memeriksa kelengkapan tanggal rilis, cakupan artis (boy group, girl group, soloist), dan konsistensi satuan.
+### 3.2 Target 30 Hari (*First-30-Days Physical Album Sales*)
+- **Hasil Audit Data:**
+  - Selain ketiadaan dataset terbuka yang terverifikasi, ditemukan **masalah metodologis serius**:
+    1. **Circle Chart Monthly** dan **Hanteo Monthly** melaporkan total penjualan per **bulan kalender** (tanggal 1 s.d. 28/30/31), **bukan** 30 hari pertama sejak tanggal perilisan ($T_0$). Album yang rilis tanggal 25 hanya tercatat 6–7 hari pada bulan tersebut.
+    2. Menggabungkan dua bulan kalender menghasilkan jendela 31–61 hari, bukan 30 hari.
+    3. Menggunakan data harian Hanteo untuk menjumlahkan tepat 30 hari pertama membutuhkan akses historis harian yang **tidak tersedia secara publik melalui API**.
+- **Status Kelayakan Target 30 Hari:** **`NO-GO`** (belum ada sumber data legal yang menyediakan akumulasi tepat 30 hari pascarilis secara konsisten).
 
 ---
 
-## 4. Kesenjangan Data & Keputusan Terbuka (`PENDING`)
+## 4. Audit Data Spotify, YouTube, dan MusicBrainz
 
-1. **Penentuan Sumber Ground Truth Penjualan Fisik:** Memutuskan apakah target 7-hari menggunakan Hanteo *First-Week Sales* dan 30-hari menggunakan Hanteo Monthly atau Circle Monthly (tanpa mencampur keduanya dalam satu target).
-2. **Mekanisme Pembaruan Data Penjualan Fisik Berkelanjutan:** Karena tidak ada API publik Hanteo/Circle, tim perlu menyetujui alur *curated CSV import* / entri manual terverifikasi untuk fase MVP.
-3. **Ketersediaan Audio Features:** Karena pembatasan Spotify API pada *Development Mode*, fitur audio (danceability, energy, tempo) tidak dapat diasumsikan tersedia (`PENDING`).
+### 4.1 Spotify Web API (`https://developer.spotify.com/documentation/web-api`)
+- **Status Audit:** **`PARTIALLY VERIFIED`** (API resmi tersedia, namun metrik terbatas).
+- **Autentikasi & Rate Limit:** OAuth 2.0 *Client Credentials Flow* untuk katalog publik (`HTTP 429` jika melebihi batas laju).
+- **Keterbatasan Development Mode:** Aplikasi baru dibatasi (maksimal 5 *allowlisted users* untuk alur user-auth), dan endpoint penting seperti **`audio-features`, `audio-analysis`, `recommendations`, serta `related-artists` mengembalikan `403 Forbidden`** tanpa persetujuan *Extended Quota*.
+- **Metrik Tersedia vs Tidak Tersedia:**
+  - *Tersedia (Proxy):* `album.popularity` (0–100, algoritmik dengan *lag* beberapa hari) dan `artist.followers.total`.
+  - *Tidak Tersedia:* Jumlah stream aktual per lagu/album dan histori *time-series* masa lalu.
+- **Penggunaan pada Engagement-Based Ranking (`PENDING` Detail Final):**
+  - Sistem membangun histori *popularity* secara mandiri melalui *snapshot* harian.
+  - **Peringatan Ketat:** Perubahan *popularity score* antar-snapshot **hanya mencerminkan perubahan skor indikator algoritmik**, **bukan** pertumbuhan jumlah streaming aktual.
+  - *Rekomendasi (`RECOMMENDED`):* Gunakan `album.popularity` terbaru pada akhir periode (atau rata-rata *snapshot* valid dalam periode bulan tersebut) sebagai sinyal Spotify pada ranking 50/50. Metodologi final scoring Spotify masih berstatus `PENDING`.
+
+### 4.2 YouTube Data API v3 (`https://developers.google.com/youtube/v3`)
+- **Status Audit:** **`VERIFIED`** (dengan syarat kepatuhan *Developer Policies* ketat).
+- **Autentikasi & Kuota:** API Key / OAuth 2.0; kuota default **10.000 unit/hari** (`videos.list` = 1 unit untuk max 50 video ID; `search.list` dibatasi ketat 100 panggilan/hari).
+- **Strategi Pemetaan Album ke Video (`RECOMMENDED` / `PENDING` Aturan Final):**
+  - Prioritaskan **Official Music Video (MV)** utama (`video_role = 'title_mv'`, `is_primary = TRUE`), dengan batas maksimal 1–2 video resmi terkurasi per album (misal `title_mv` + `performance`) di tabel `album_videos` untuk menghindari bias jumlah track dan beban kurasi.
+  - Jika video dihapus atau di-*private* (`videos.list` tidak mengembalikan item), tandai status `UNAVAILABLE` dan kembalikan `null` pada API (jangan diisi `0`).
+- **Cumulative Views vs Delta Views (`CONFIRMED`):**
+  - `videos.list` hanya mengembalikan `viewCount`, `likeCount`, dan `commentCount` kumulatif. **Cumulative views dilarang disebut sebagai monthly views.**
+  - Ranking bulanan wajib menghitung **perubahan views antar-snapshot ($\Delta$ views)** dalam periode berjalan. Jika *snapshot* gagal, gunakan *snapshot* terdekat dalam jendela toleransi atau tandai `STALE` bila melewati batas kesegaran.
+- **Kebijakan Penyimpanan & Retensi Resmi (`CRITICAL` — `PENDING` Verifikasi Final):**
+  - Berdasarkan *YouTube API Services Developer Policies* (`https://developers.google.com/youtube/terms/developer-policies`), statistik yang diambil sebagai **Non-Authorized Data** (via API Key publik tanpa OAuth pemilik channel) **tidak boleh disimpan lebih dari 30 hari kalender** tanpa di-*refresh* atau dihapus.
+  - **Desain Retensi Terkendali:** Data mentah YouTube pada `external_platform_metrics` dikelola dengan status `VALID`, `STALE`, `EXPIRED` (`>= 30 hari`, wajib dihapus oleh job retensi), dan `UNAVAILABLE`. Hasil ranking bulanan (`monthly_rankings`) hanya menyimpan skor turunan (*percentile score* & peringkat), bukan statistik mentah YouTube jangka panjang. Kepatuhan final implementasi retensi masih berstatus `PENDING` verifikasi menyeluruh sebelum Stage 1 dimulai.
+
+### 4.3 MusicBrainz API (`https://musicbrainz.org/doc/MusicBrainz_API`)
+- **Status Audit:** **`VERIFIED`** (untuk metadata kanonis).
+- **Lisensi:** Data inti berlisensi **CC0 1.0 Public Domain** (aman untuk *local caching* dan proyek open source).
+- **Batasan:** Maksimal **1 request/detik per IP**, wajib menyertakan header `User-Agent` deskriptif.
+
+---
+
+## 5. Ringkasan Status Data & Keputusan Pending
+
+| Item | Status | Keterangan |
+| :--- | :--- | :--- |
+| Physical Sales pada Stage 2 | `CONFIRMED` | **Tidak digunakan** dalam ranking Stage 2; tidak ada kewajiban kurasi manual pada Stage 2. Tetap dipertahankan sebagai potensi riset Stage 3 (`DEFERRED`). |
+| Akuisisi Dataset Penjualan Fisik (7d & 30d) | `DEFERRED` (Stage 3) | Penelitian dataset legal & bebas *data leakage* dilanjutkan pada Stage 3 (*ML Research*). |
+| Metodologi Final Spotify Scoring | `PENDING` | Menentukan apakah memakai *latest popularity* atau *period average popularity* pada ranking bulanan. |
+| Aturan Final YouTube Video Mapping | `PENDING` | Menetapkan aturan resmi pemilihan video utama (`title_mv`) dan batas maksimal video per album. |
+| Implementasi Final YouTube Retention | `PENDING` | Verifikasi akhir kepatuhan penyimpanan skor turunan & pembersihan *snapshot* 30 hari terhadap *YouTube API Services Developer Policies*. |
+| Akses Extended Quota Spotify | `NOT APPLICABLE` (Stage 1–2) | `audio-features` tidak digunakan pada Stage 1–2. |

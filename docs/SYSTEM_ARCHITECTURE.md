@@ -2,98 +2,71 @@
 
 ## 1. Prinsip Arsitektur
 
-1. **Pemisahan Tanggung Jawab (*Separation of Concerns*):** Memisahkan *Online Serving* (Frontend + Backend API + Application DB) dari *Offline ML & Data Pipeline* (Raw/Processed Datasets + Training + Model Artifacts).
-2. **Modular Monolith untuk Skala Awal (`RECOMMENDED`):** Mengingat target skala awal ~100 pengguna (`CONFIRMED`), arsitektur tidak menggunakan *microservices* yang kompleks agar mudah dipelihara dan dikembangkan sebagai proyek portfolio/open source.
-3. **Reproducibility & Traceability:** Setiap prediksi yang disajikan API terikat pada `model_version` tertentu dan dataset yang terdokumentasi.
+1. **Staged Architecture (`CONFIRMED`):** Stage 1–2 membangun *Data Foundation* dan *Core Application* (*Album Comparison* & *Top Albums This Month*) tanpa ketergantungan pada model ML. Stage 3–4 (*ML Research* & *ML Integration*) berstatus `DEFERRED`.
+2. **Modular Monolith (`RECOMMENDED`):** Satu layanan FastAPI modular dan satu frontend Next.js pada arsitektur PaaS terpisah (`CONFIRMED`), ideal untuk ~100 pengguna awal.
+3. **Data Provenance & Policy Compliance:** Setiap data eksternal mencatat asal sumber, waktu pengambilan (`fetched_at`), status kesegaran, dan aturan retensi platform.
 
 ---
 
-## 2. Diagram Arsitektur Sistem
+## 2. Diagram Arsitektur Bertahap
 
 ```mermaid
 flowchart LR
-    subgraph External["Sumber Data Eksternal"]
-        MB["MusicBrainz API (CC0)"]
-        SP["Spotify Web API"]
-        YT["YouTube Data API v3"]
-        CH["Data Penjualan Fisik (Curated / CSV / Licensed)"]
+    subgraph Stage1["Stage 1: Data Foundation (Python Ingestion & Cron)"]
+        MB["MusicBrainz API (CC0)"] --> ING["API Clients & Validator"]
+        SP["Spotify Web API"] --> ING
+        YT["YouTube Data API v3"] --> ING
+        ING --> DB[("PostgreSQL\nApplication DB")]
     end
 
-    subgraph Offline["Offline Data & ML Pipeline (Python)"]
-        ING["Ingestion & Normalization Scripts"]
-        RAW[("Raw Datasets\n(CSV/Parquet)")]
-        PROC[("Processed ML Datasets\n(Parquet)")]
-        TRN["Training & Evaluation\n(Scikit-learn)"]
-        ART[("Model Artifacts\n(Joblib + Metadata JSON)")]
+    subgraph Stage2["Stage 2: Core Application (Active)"]
+        DB <--> API["FastAPI Backend\n(/albums, /compare, /rankings)"]
+        API <--> FE["Next.js + TypeScript\n(Comparison & Monthly Top)"]
     end
 
-    subgraph Online["Online Serving Layer"]
-        DB[("PostgreSQL\nApplication DB")]
-        API["FastAPI Backend\n(REST API + Inference)"]
-        FE["Next.js Frontend\n(TypeScript + Tailwind)"]
+    subgraph Stage3_4["Stage 3 & 4: ML Research & Integration (DEFERRED)"]
+        RES["Legal Physical Sales Dataset\n(Stage 3 Research Only)"] -.-> ML["Offline ML Pipeline\n(EDA, Train, Temporal Eval)"]
+        ML -.-> ART[("Joblib Artifacts\n+ metadata.json")]
+        ART -.-> API
     end
-
-    MB --> ING
-    SP --> ING
-    YT --> ING
-    CH --> ING
-
-    ING --> RAW
-    ING --> DB
-    RAW --> PROC
-    PROC --> TRN
-    TRN --> ART
-    TRN --> DB
-
-    ART --> API
-    DB <--> API
-    API <--> FE
 ```
 
 ---
 
-## 3. Komponen Utama
+## 3. Rencana Teknis Stage 1 — Data Foundation
 
-### 3.1 Frontend Layer (`RECOMMENDED`: Next.js + TypeScript + Tailwind CSS)
-- Menyajikan antarmuka pengguna untuk 3 fitur MVP: *Album Sales Prediction*, *Album Comparison*, dan *Top Albums This Month*.
-- Berkomunikasi exclusively dengan FastAPI Backend melalui REST API (tidak mengakses database atau API eksternal secara langsung, menjaga keamanan *API keys/secrets*).
+### 3.1 API Clients & Responsibilities
+- **MusicBrainz Client:** Mengambil metadata kanonis artis, rilis album, dan lagu (`MBID`). Wajib mengirim header `User-Agent` deskriptif dan menerapkan *rate limiter* **maksimal 1 request/detik**.
+- **Spotify Client:** Mengelola OAuth 2.0 *Client Credentials Flow* (token cache di memori), mengambil `album.popularity` (0–100) dan `artist.followers.total`. Tidak memanggil endpoint terblokir *Development Mode* (`audio-features`, `recommendations`).
+- **YouTube Client:** Mengambil statistik video resmi terkurasi (`album_videos`) via `videos.list` (batch hingga 50 video ID = 1 unit kuota). Menghindari `search.list` untuk pembaruan rutin.
 
-### 3.2 Backend & Inference Layer (`RECOMMENDED`: Python + FastAPI)
-- Menyediakan endpoint REST yang tervalidasi (Pydantic).
-- Memuat *model artifact* (`.joblib`) saat startup atau melalui *model registry loader* yang ringan.
-- Menjalankan logika agregasi untuk *Album Comparison* dan perhitungan skor *Top Albums This Month* secara transparan.
+### 3.2 Alur Ingestion, Validasi, & Normalisasi
+1. **Extract:** Memanggil API resmi dengan *retry exponential backoff* untuk error transien (`429`, `503`).
+2. **Validate (Pydantic):** Memvalidasi tipe data, rentang nilai (`spotify_popularity` 0–100, `view_count >= 0`), dan format tanggal ISO-8601.
+3. **Normalize & Entity Resolution:** Memetakan artis/album/video menggunakan ID eksternal (`musicbrainz_id`, `spotify_id`, `youtube_video_id`) melalui `album_videos` untuk mencegah duplikasi.
+4. **Load & Provenance:** Menyimpan data ke PostgreSQL bersama `ingestion_runs` (`source_name`, `status`, `records_processed`, `error_summary`).
 
-### 3.3 Application Database (`RECOMMENDED`: PostgreSQL)
-- Menyimpan data terstruktur siap-saji (*serving data*): `artists`, `albums`, `songs`, `sales_observations`, `external_platform_metrics`, `predictions`, `model_versions`, dan `monthly_rankings`.
-- **Tidak** menyimpan raw JSON dump berukuran besar, dataset training ML, atau file biner model.
-
-### 3.4 Offline Data & ML Layer
-- **Raw Datasets:** Salinan mentah hasil ingestion/kurasi dengan *timestamp* dan sumber asal.
-- **Processed ML Datasets:** Dataset fitur bersih yang siap dilatih, bebas dari *data leakage*.
-- **Model Artifacts:** File `.joblib` beserta file metadata (`.json`) berisi parameter, fitur yang dibutuhkan, metrik evaluasi, dan hash dataset.
-
----
-
-## 4. Alur Data Utama
-
-### 4.1 Alur Ingestion & Pembaruan Data
-1. Skrip ingestion terjadwal atau manual menarik metadata dari MusicBrainz, metrik Spotify (Client Credentials Flow), dan statistik video YouTube (`videos.list`).
-2. Data penjualan fisik (Hanteo/Circle) masuk melalui mekanisme kurasi/impor tervalidasi (`PENDING` sumber final) dengan pencatatan sumber dan tanggal observasi.
-3. Data disimpan ke `raw/` sebagai arsip historis (kecuali data YouTube yang tunduk pada aturan retensi/refresh 30 hari ToS) dan disinkronkan ke PostgreSQL untuk keperluan aplikasi.
-
-### 4.2 Alur Training & Versioning Model (Offline)
-1. Dataset fitur dibangun dari observasi historis dengan *cutoff* waktu $t \le T_0$.
-2. Model dilatih dan dievaluasi menggunakan *temporal split*.
-3. Jika lolos evaluasi, artefak `.joblib` disimpan ke penyimpanan model dan metadata versinya dicatat ke tabel `model_versions` di PostgreSQL.
-
-### 4.3 Alur Serving Prediksi (Online)
-1. Pengguna memilih album atau parameter pra-rilis di Next.js.
-2. Next.js memanggil `POST /api/v1/predictions` (atau `GET` untuk album yang sudah ada).
-3. FastAPI mengambil fitur pra-rilis dari PostgreSQL, memuat model aktif (horizon 7 hari & 30 hari secara terpisah), menghasilkan prediksi + interval ketidakpastian, mencatat hasil ke tabel `predictions` jika diperlukan, lalu mengembalikan respons JSON.
+### 3.3 Refresh Strategy, Retensi YouTube, & Snapshot Bulanan
+- **Spotify Snapshots:** Diambil harian (atau terjadwal via Cron) ke `external_platform_metrics` untuk membangun histori *popularity score* secara mandiri (ingat: ini perubahan skor indikator, bukan pertumbuhan streams).
+- **YouTube Data Retention (KRITIS — `PENDING` Verifikasi Kepatuhan Final):**
+  - Berdasarkan *YouTube API Services Developer Policies*, statistik *Non-Authorized Data* (diambil via API Key publik tanpa OAuth pemilik channel) **tidak boleh disimpan lebih dari 30 hari kalender** tanpa di-*refresh* atau dihapus.
+  - **Mekanisme Status Data:** Sistem membedakan status baris data YouTube secara eksplisit:
+    - `VALID`: Data aktif dan berumur `< 7 hari` (atau dalam batas kesegaran terjadwal).
+    - `STALE`: Data belum diperbarui melewati ambang kesegaran (misal `> 7 hari` akibat kegagalan refresh), tetapi masih `< 30 hari`; UI/API menandai data sebagai *stale* dan mencegah penggunaan tanpa batas.
+    - `EXPIRED`: Berumur `>= 30 hari` sejak `fetched_at`; **wajib dihapus otomatis** oleh job retensi agar tidak melanggar batas penyimpanan 30 hari.
+    - `UNAVAILABLE`: Video dihapus, di-*private*, atau tidak dikembalikan oleh `videos.list`; status pada `album_videos` diubah menjadi `unavailable` dan API mengembalikan `null` (bukan `0`).
+  - **Penanganan Snapshot Bulanan ($\Delta$ Views) Tanpa Menyimpan Data Mentah > 30 Hari:**
+    - Untuk ranking `mtd` dan `finalized` pada bulan berjalan ($\le 30$ hari kalender antara snapshot awal periode dan akhir periode, atau batas jendela 30 hari), sistem menghitung $\Delta$ views dari snapshot yang masih berada di dalam jendela valid, lalu menyimpan hasil turunan (`percentile_score`, `rank_position`, `composite_score`) pada `monthly_rankings` yang terikat pada `ranking_runs`, sementara baris mentah YouTube yang kedaluwarsa (`>= 30 hari`) tetap dihapus oleh job retensi.
+    - *Catatan Kejujuran:* Desain ini **belum diklaim 100% compliant** sebelum peninjauan final terhadap teks lengkap *YouTube API Services Developer Policies* (`PENDING`).
 
 ---
 
-## 5. Keputusan Arsitektur Terbuka (`PENDING`)
+## 4. Rencana Teknis Stage 2 — Core Application (Active)
 
-- **Mekanisme Scheduler Ingestion:** Apakah menggunakan cron sederhana/GitHub Actions atau task runner ringan di server (`PENDING` hingga infrastruktur hosting ditetapkan).
-- **Caching Layer:** Untuk 100 pengguna awal, query PostgreSQL terindeks dan *in-memory/HTTP caching* sederhana kemungkinan sudah cukup tanpa Redis (`RECOMMENDED` menunda Redis hingga terbukti dibutuhkan).
+- **Comparison Service:** Melayani `POST /api/v1/albums/compare` (2–4 album, tanpa duplikasi ID), menyajikan metrik Spotify & YouTube dengan status ketersediaan (`VALID`/`STALE`/`UNAVAILABLE`), *disclaimer*, dan `last_updated_at`.
+- **Monthly Ranking Service:** Menghitung dan menyimpan hasil eksekusi pada `ranking_runs` dan `monthly_rankings` menggunakan *Engagement-Based Ranking* (50% Spotify, 50% YouTube, *Percentile Rank*, dan kebijakan *Complete Data Default* vs *Partial Ranking* berlabel `PARTIAL SCORE`).
+
+---
+
+## 5. Stage 3 & 4 — ML Research & Integration (`DEFERRED`)
+Pipeline ML offline, *Joblib artifacts*, `model_versions`, dan `predictions` ditunda hingga Stage 3 membuktikan kelayakan dataset dan model.

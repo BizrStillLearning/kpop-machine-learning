@@ -6,14 +6,14 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
 
 ## 1. Ringkasan Status Teknologi
 
-| Kategori | Teknologi | Status | Alasan Utama |
-| :--- | :--- | :--- | :--- |
-| **Frontend** | Next.js, TypeScript, Tailwind CSS | `RECOMMENDED` | Standar industri, SSR/SEO baik, *type-safety* kuat |
-| **Backend** | Python, FastAPI | `RECOMMENDED` | Ekosistem satu bahasa dengan ML, performa tinggi, auto-docs OpenAPI |
-| **Machine Learning** | Python, Pandas, NumPy, Scikit-learn | `RECOMMENDED` | Matang untuk data tabular, mudah diaudit, minim *over-engineering* |
-| **Database** | PostgreSQL | `RECOMMENDED` | Relasional kuat, integritas data tinggi, mendukung time-series dasar |
-| **Model Storage** | Joblib | `RECOMMENDED` | Standar serialisasi Scikit-learn, ringan untuk skala MVP |
-| **Dataset Storage** | CSV dan/atau Parquet | `RECOMMENDED` | CSV untuk transparansi/inspeksi manusia; Parquet untuk efisiensi skema & tipe data |
+| Kategori | Teknologi | Tahap | Status | Alasan Utama |
+| :--- | :--- | :--- | :--- | :--- |
+| **Frontend** | Next.js, TypeScript, Tailwind CSS | Stage 2 | `RECOMMENDED` | Standar industri, SSR/SEO baik, *type-safety* kuat |
+| **Backend** | Python, FastAPI | Stage 1–2 | `RECOMMENDED` | Ekosistem satu bahasa dengan data/ML, performa tinggi, auto-docs OpenAPI |
+| **Machine Learning** | Python, Pandas, NumPy, Scikit-learn | Stage 1 (Pandas/NumPy) & Stage 3–4 (`DEFERRED`: Scikit-learn) | `RECOMMENDED` | Matang untuk data tabular, mudah diaudit, minim *over-engineering* |
+| **Database** | PostgreSQL | Stage 1–2 | `RECOMMENDED` | Relasional kuat, integritas data tinggi, mendukung time-series dasar |
+| **Model Storage** | Joblib | Stage 4 (`DEFERRED`) | `RECOMMENDED` | Standar serialisasi Scikit-learn, ringan untuk integrasi masa depan |
+| **Dataset Storage** | CSV dan/atau Parquet | Stage 1 & Stage 3 | `RECOMMENDED` | CSV untuk transparansi/inspeksi manusia; Parquet untuk efisiensi skema & tipe data |
 
 ---
 
@@ -46,6 +46,12 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
   - *Pro:* ACID compliance, tipe data kaya (`DATE`, `NUMERIC`, `JSONB` untuk metadata fleksibel), dan performa query analitik/ranking yang baik.
   - *Kontra:* Memerlukan manajemen migrasi skema (misalnya Alembic).
 - **Alternatif:** SQLite (terlalu terbatas untuk konkurensi tulis dan deployment multi-layanan di masa depan) atau NoSQL/MongoDB (lemah dalam integritas relasional dan agregasi ranking).
+
+### 2.7 Lisensi Repositori: MIT License (`CONFIRMED` untuk Source Code)
+- **Keputusan:** Repositori menggunakan **MIT License** untuk seluruh *source code* asli milik proyek.
+- **Batasan Hukum Penting (`CONFIRMED`):**
+  - Lisensi MIT **hanya berlaku untuk source code proyek** dan **tidak** memberikan hak redistribusi atas data, metadata, atau konten milik pihak ketiga (Spotify Web API, YouTube Data API, MusicBrainz CC0/CC-BY-NC-SA, maupun chart penjualan fisik).
+  - **Dilarang keras** memasukkan dataset pihak ketiga ke dalam repositori publik di bawah lisensi MIT.
 
 ### 2.5 Model Storage: Joblib (`RECOMMENDED`)
 - **Kesesuaian:** Cocok untuk menyimpan objek `sklearn.pipeline.Pipeline` berukuran kecil-menengah bersama file pendamping `metadata.json`.

@@ -1,53 +1,68 @@
 # Development Guide — K-pop Machine Learning
 
-Dokumen ini menjadi panduan standar bagi pengembang dan kontributor ketika tahap implementasi dimulai setelah persetujuan dokumen discovery.
+Dokumen ini menjadi panduan struktur direktori, urutan implementasi bertahap (**Stage 1 → Stage 2**), dan standar pengembangan ketika implementasi disetujui.
 
-> **Status:** Panduan persiapan (`RECOMMENDED`). Jangan menginisialisasi proyek atau menulis kode sebelum tahap discovery disetujui.
+> **Status:** Panduan persiapan (`RECOMMENDED`). Jangan menulis *source code* aplikasi, menginstal *dependencies*, atau membuat database sebelum dokumen perencanaan ini disetujui pemilik proyek.
 
 ---
 
-## 1. Rencana Struktur Repositori (`RECOMMENDED`)
+## 1. Proposed Project Structure (`RECOMMENDED`)
 
-Struktur monorepo modular yang memisahkan frontend, backend, pipeline ML, dan dataset:
+Struktur monorepo modular yang memisahkan **Frontend (Next.js)**, **Backend & Data Foundation (FastAPI)**, **ML Research (`DEFERRED` ke Stage 3)**, serta **Infra/Migrations**:
 
 ```text
 kpop-machine-learning/
 ├── README.md
-├── docs/                       # Seluruh dokumentasi teknis & produk
-├── frontend/                   # Aplikasi Next.js + TypeScript + Tailwind CSS
-├── backend/                    # API FastAPI, skema Pydantic, model loader, DB models
-├── ml/                         # Pipeline offline: ingestion, EDA, feature engineering, training, eval
-├── data/                       # (Di-gitignore untuk file besar) raw/ dan processed/
-├── models/                     # (Di-gitignore untuk biner besar) model artifacts .joblib + metadata.json
-└── infra/                      # Konfigurasi Docker / database migrations (Alembic)
+├── docs/                               # Dokumentasi produk, arsitektur, data, API, & ML
+├── frontend/                           # Aplikasi Next.js (App Router) + TypeScript + Tailwind
+│   ├── src/
+│   │   ├── app/                        # Halaman: / (Home), /compare, /rankings
+│   │   ├── components/                 # UI components (AlbumCard, ComparisonTable, RankingList, States)
+│   │   ├── lib/                        # API client wrapper (fetch ke FastAPI), formatters, types
+│   │   └── styles/                     # Konfigurasi Tailwind & global CSS
+│   ├── package.json
+│   └── tsconfig.json
+├── backend/                            # Layanan FastAPI + Stage 1 Data Foundation
+│   ├── app/
+│   │   ├── main.py                     # Inisialisasi FastAPI, CORS, error handlers
+│   │   ├── core/                       # Config (.env), logging terstruktur, rate-limit utils
+│   │   ├── db/                         # Koneksi PostgreSQL, ORM models, session management
+│   │   ├── schemas/                    # Skema Pydantic (request/response & validation)
+│   │   ├── integrations/               # Stage 1 API Clients: musicbrainz.py, spotify.py, youtube.py
+│   │   ├── ingestion/                  # Orkestrasi extract-validate-normalize-load & retention job
+│   │   ├── services/                   # Logika bisnis: catalog, comparison, monthly_ranking
+│   │   └── api/v1/                     # Router endpoints (/health, /albums, /compare, /rankings)
+│   ├── alembic/                        # Skrip migrasi skema PostgreSQL
+│   ├── tests/                          # Unit tests (pytest) & API contract tests
+│   └── pyproject.toml
+├── ml/                                 # Stage 3 ML Research (DEFERRED — belum aktif di Stage 1-2)
+├── data/                               # (Gitignored untuk file besar) raw/ dan processed/
+├── models/                             # (Gitignored untuk biner) Stage 4 .joblib + metadata.json
+└── infra/                              # docker-compose.yml (PostgreSQL lokal) & .env.example
 ```
 
 ---
 
-## 2. Standar Kualitas Kode & Reproducibility (`RECOMMENDED`)
+## 2. Implementation Sequence — Stage 1 & Stage 2 (`RECOMMENDED`)
 
-### Python (Backend & ML)
-- **Versi Python:** Python 3.11+ (`RECOMMENDED`).
-- **Linting & Formatting:** `ruff` untuk linting/formatting cepat dan `mypy` untuk *type checking* pada layer backend.
-- **Testing:** `pytest` untuk unit test logika preprocessing, pencegahan *data leakage* (memastikan fitur pascarilis ditolak), dan contract test endpoint FastAPI.
-- **Pinning Dependency:** Gunakan `pyproject.toml` dan lockfile (`uv.lock` atau `poetry.lock` / `requirements.txt` ter-pin) agar versi `scikit-learn` dan `joblib` konsisten antara training dan serving.
+Implementasi wajib mengikuti urutan *dependency* antarmodul agar tidak ada komponen UI/API yang dibangun di atas fondasi data yang belum siap:
 
-### TypeScript (Frontend)
-- **Linting & Formatting:** ESLint + Prettier dengan `strict: true` di `tsconfig.json`.
-- **Testing:** Unit test komponen/utilitas kritis dan verifikasi tipe respons API.
+### Fase A — Stage 1: Data Foundation
+1. **Setup Lingkungan & Database Lokal:** Siapkan `infra/` (PostgreSQL lokal via Docker), `.env.example`, dan konfigurasi Alembic untuk entitas Stage 1–2 (`artists`, `albums`, `songs`, `album_videos`, `ingestion_runs`, `external_platform_metrics`, `sales_observations` [Stage 3 ready], `ranking_runs`, `monthly_rankings`).
+2. **API Clients & Rate-Limiters:** Bangun adapter terpisah untuk `MusicBrainz` (1 req/detik + `User-Agent`), `Spotify` (*Client Credentials Flow* + token cache), dan `YouTube` (`videos.list` batching).
+3. **Validation & Entity Resolution:** Implementasikan skema Pydantic untuk validasi tipe/rentang data serta pencocokan ID lintas platform (`musicbrainz_id`, `spotify_id`, `youtube_video_id` via `album_videos`).
+4. **Ingestion Runner & Retention Job:** Bangun CLI/job untuk sinkronisasi data harian, pencatatan `ingestion_runs`, pengelolaan status (`VALID`/`STALE`/`EXPIRED`/`UNAVAILABLE`), serta pembersihan/penyegaran YouTube (`expires_at`).
 
----
-
-## 3. Aturan Pengelolaan Data & Secrets (`CONFIRMED`)
-
-1. **Larangan Commit Secrets:** File `.env`, Spotify `CLIENT_SECRET`, YouTube `API_KEY`, dan kredensial PostgreSQL **dilarang keras** masuk ke Git. Gunakan `.env.example` sebagai template.
-2. **Larangan Commit Dataset Berlisensi Terbatas:** Jangan mem-push dataset mentah pihak ketiga ke repositori publik jika lisensinya tidak mengizinkan redistribusi (misalnya data mentah Hanteo/Circle).
-3. **Kesiapan Open Source:** Seluruh kode baru wajib mengikuti gaya penulisan bersih, memiliki docstring yang jelas, serta mencantumkan atribusi sumber data yang digunakan.
+### Fase B — Stage 2: Core Application
+5. **Backend Read & Comparison Services:** Bangun endpoint `GET /api/v1/health`, `GET /api/v1/albums`, `GET /api/v1/albums/{id}`, dan `POST /api/v1/albums/compare` (2–4 album, unik, UUID valid, *missing data = `null`*).
+6. **Monthly Ranking Engine:** Bangun layanan `ranking_runs` dan `GET /api/v1/rankings/monthly` (50% Spotify / 50% YouTube, *Percentile Rank*, *Complete Data Default* + *Partial Ranking* terpisah, YouTube $\Delta$ views antar-snapshot) setelah detail `PENDING` (tie-handling, cohort min, Spotify scoring) disetujui.
+7. **Frontend Scaffolding & Shared UI:** Siapkan Next.js + TypeScript + Tailwind, *API client* terketik, serta komponen *loading/empty/error states* dan *source badge*.
+8. **Halaman Utama, Album Comparison, & Top Albums This Month:** Hubungkan halaman frontend ke endpoint Stage 2 (termasuk *shareable URL query* pada `/compare` yang memanggil `POST /api/v1/albums/compare`).
 
 ---
 
-## 4. Alur Kerja Git (*Git Workflow*) (`RECOMMENDED`)
+## 3. Standar Kualitas Kode & Keamanan (`CONFIRMED` / `RECOMMENDED`)
 
-- Gunakan *feature branches* (`feat/<nama-fitur>`, `fix/<nama-bug>`, `docs/<topik>`) sebelum merge ke `main`.
-- Setiap perubahan skema database wajib disertai skrip migrasi Alembic yang dapat di-*rollback*.
-- Setiap perubahan pada pipeline fitur atau model ML wajib memperbarui dokumentasi terkait (`MODEL_DOCUMENTATION.md`, `MODEL_EVALUATION.md`) dan mencatat skor perbandingan terhadap baseline.
+- **Python 3.11+:** `ruff` (lint/format), `mypy` (type-check), dan `pytest` (unit + integration test).
+- **TypeScript:** `strict: true`, ESLint, dan Prettier.
+- **Larangan Commit Secrets & Data Terbatas:** `.env`, `SPOTIFY_CLIENT_SECRET`, `YOUTUBE_API_KEY`, dan dataset pihak ketiga non-open-source dilarang keras masuk ke Git.

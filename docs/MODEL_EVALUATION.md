@@ -1,5 +1,7 @@
 # Model Evaluation — K-pop Machine Learning
 
+> **Status (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)**. Kerangka evaluasi ini berlaku saat tahap *ML Research* (Stage 3) dan menjadi syarat *promotion gate* sebelum *ML Integration* (Stage 4).
+
 Dokumen ini menetapkan kerangka evaluasi objektif untuk model prediksi penjualan album fisik 7 hari dan 30 hari, termasuk metrik, analisis error, dan kriteria kelayakan sebelum model boleh disajikan di aplikasi.
 
 ---
@@ -48,6 +50,6 @@ Sebuah `model_version` hanya dapat dipromosikan ke status `active` di produksi j
 
 ---
 
-## 5. Penolakan Klaim Prematur (`CONFIRMED`)
+## 5. Penolakan Klaim Prematur & Status Audit Data (`CONFIRMED`)
 
-Sesuai prinsip penelitian proyek ini, **tidak ada target akurasi arbitrer (misal "harus R² > 0.90") yang ditetapkan sebelum EDA**. Jika hasil eksperimen menunjukkan varians penjualan pra-rilis sulit diprediksi untuk segmen tertentu (misalnya artis debut tanpa riwayat), temuan tersebut akan didokumentasikan secara jujur sebagai bagian dari riset.
+Sesuai prinsip penelitian proyek ini, **tidak ada target akurasi arbitrer (misal "harus R² > 0.90") yang ditetapkan sebelum EDA**. Berdasarkan hasil audit kelayakan data, baik target 7 hari maupun 30 hari saat ini berstatus **`NO-GO`** hingga tersedia dataset *ground truth* yang terverifikasi secara hukum dan metodologis (tidak mencampur Hanteo vs Circle dan tidak menyamakan penjualan bulan kalender dengan penjualan 30 hari pertama).

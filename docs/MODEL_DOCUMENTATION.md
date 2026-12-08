@@ -1,5 +1,7 @@
 # Model Documentation — K-pop Machine Learning
 
+> **Status Fitur (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)**. Fitur *Album Sales Prediction* (7 hari & 30 hari) tetap menjadi tujuan penelitian, tetapi **tidak diimplementasikan** pada Stage 1–2 hingga tersedia dataset legal yang memenuhi syarat.
+
 Dokumen ini mendefinisikan spesifikasi masalah machine learning, variabel target, desain fitur, strategi pencegahan *data leakage*, serta keterbatasan model untuk fitur **Album Sales Prediction**.
 
 ---
@@ -16,12 +18,13 @@ Dokumen ini mendefinisikan spesifikasi masalah machine learning, variabel target
 
 ## 2. Evaluasi Kelayakan Machine Learning (*Feasibility Analysis*)
 
-### Apakah data yang tersedia cukup mendukung prediksi?
-- **Kesimpulan Sementara (`PENDING` verifikasi dataset historis):** Secara metodologis **layak** untuk riset dan portfolio **JIKA** tersedia minimal beberapa ratus hingga ribuan rilis album historis yang memiliki:
-  1. Sumber target konsisten (tidak mencampur angka Hanteo dan Circle tanpa pemisahan).
-  2. Timestamp rilis akurat ($T_0$).
-  3. Fitur pra-rilis yang tidak mengandung informasi masa depan.
-- **Peringatan Penting:** Belum ada bukti empiris sebelum *Exploratory Data Analysis (EDA)* dilakukan. Oleh karena itu, **tidak ada klaim akurasi tinggi** dan **belum ada algoritma final yang ditetapkan**.
+### Hasil Audit Data Terbaru (`NO-GO` Sementara untuk EDA/Training)
+Berdasarkan hasil audit pada [DATA_DOCUMENTATION.md](DATA_DOCUMENTATION.md):
+1. **Target 7 Hari (`NO-GO` saat ini):** Meskipun definisi *first-week sales* (*Chodong* Hanteo) jelas secara domain, **belum ada dataset terbuka berlisensi jelas** dengan jumlah sampel memadai dan fitur pra-rilis terverifikasi ($t \le T_0$).
+2. **Target 30 Hari (`NO-GO` saat ini):** Selain ketiadaan dataset terbuka, sumber publik bulanan (Circle/Hanteo Monthly) mengukur **bulan kalender**, bukan **30 hari pertama pascarilis** ($T_0$ s.d. $T_0+30$). Menyamakan keduanya akan merusak validitas target.
+3. **Ketersediaan Fitur Audio:** Endpoint `audio-features` Spotify tidak tersedia pada aplikasi *Development Mode* (`403 Forbidden`), sehingga tidak dapat diandalkan sebagai fitur wajib.
+
+> **Kesimpulan:** Tahap EDA dan pelatihan model **tidak boleh dimulai** sebelum sumber ground truth penjualan fisik yang sah, konsisten, dan berlisensi jelas tersedia. Tidak ada klaim akurasi atau pemilihan algoritma final yang dilakukan pada tahap ini.
 
 ---
 
