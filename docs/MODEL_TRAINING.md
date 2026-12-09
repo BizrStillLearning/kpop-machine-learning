@@ -74,3 +74,7 @@ Setiap model yang lolos evaluasi disimpan sebagai paket artefak berversi (misal 
   - `feature_list`, `library_versions` (`python`, `scikit-learn`, `pandas`, `joblib`).
   - `metrics` (MAE, RMSE, RMSLE, $R^2$ pada Validation dan Test set).
 - **Sinkronisasi Database:** Metadata versi dicatat ke tabel `model_versions` di PostgreSQL agar API selalu mengetahui versi aktif (*active model*) yang aman dimuat.
+
+---
+
+> **Catatan Status Implementasi (Desember 2026):** Stage 1–2 telah diimplementasikan tanpa komponen ML apa pun — tidak ada training, artefak `.joblib`, tabel `model_versions`/`predictions`, maupun endpoint prediksi. Dokumen ini tidak berubah dan tetap `DEFERRED` (Stage 3–4).

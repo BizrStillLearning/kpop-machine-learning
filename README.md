@@ -45,6 +45,28 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 
 ---
 
+## Status Implementasi (Desember 2026)
+
+| Komponen | Status |
+| :--- | :--- |
+| Stage 1 — Data Foundation | **Selesai**: 9 entitas + migrasi Alembic, adapter MusicBrainz & Spotify (diuji dengan *mock*), pipeline ingestion *idempotent*, `ingestion_runs`, scheduler CLI |
+| Stage 2 — Album Comparison | **Selesai**: pencarian, seleksi 2–4 album, `POST /api/v1/albums/compare`, tampilan tabel + grafik, URL dapat dibagikan |
+| Stage 2 — Top Albums This Month | **Halaman & API selesai; perhitungan ranking `BLOCKED`** sampai keputusan `PENDING` (*ties*, *min cohort*, metode Spotify) diambil |
+| YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy* |
+| Spotify `popularity`/`followers` | **Risiko**: dihapus dari Web API (changelog Feb 2026); disimpan `NULL` bila tidak tersedia |
+| Stage 3–4 (ML) | `DEFERRED` |
+
+### Quick Start
+```bash
+docker compose -f infra/docker-compose.yml up -d
+cd backend && python -m venv .venv && .venv/Scripts/pip install -e ".[dev]" && .venv/Scripts/alembic upgrade head
+.venv/Scripts/uvicorn app.main:app --port 8000
+cd ../frontend && npm install && npm run dev
+```
+Detail perintah, testing, dan variabel lingkungan: [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §4–§6 dan [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §3.
+
+---
+
 ## Struktur Dokumentasi
 
 | Dokumen | Deskripsi Singkat |
@@ -57,7 +79,7 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | [docs/MODEL_DOCUMENTATION.md](docs/MODEL_DOCUMENTATION.md) | Spesifikasi masalah ML (`DEFERRED`), target, fitur, dan pencegahan *data leakage* |
 | [docs/MODEL_TRAINING.md](docs/MODEL_TRAINING.md) | Alur kerja training (`DEFERRED`), *temporal validation*, dan *model versioning* |
 | [docs/MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md) | Metrik evaluasi (`DEFERRED`), strategi baseline, dan *promotion gate* |
-| [docs/API_SPECIFICATION.md](file:///C:/Users/AbidzarDzakwanSahudi/Project/kpop-machine-learning/docs/API_SPECIFICATION.md) | Kontrak REST API FastAPI (`POST /api/v1/albums/compare`, dll.) untuk Stage 2 & Stage 4 (`DEFERRED`) |
+| [docs/API_SPECIFICATION.md](docs/API_SPECIFICATION.md) | Kontrak REST API FastAPI (`POST /api/v1/albums/compare`, dll.) untuk Stage 2 & Stage 4 (`DEFERRED`) |
 | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Skema PostgreSQL (9 entitas aktif Stage 1–2 termasuk `album_videos` & `ranking_runs`; ML `DEFERRED`) |
 | [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) | Struktur direktori rencana, urutan implementasi Stage 1–2, dan standar kode |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Arsitektur PaaS terpisah (`CONFIRMED`), evaluasi provider (`PENDING`), & scheduler Cron |

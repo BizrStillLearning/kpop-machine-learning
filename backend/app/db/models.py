@@ -159,9 +159,7 @@ class AlbumVideo(Base):
     )
     youtube_video_id: Mapped[str] = mapped_column(String(11), nullable=False, unique=True)
     video_role: Mapped[str] = mapped_column(String(20), nullable=False)
-    is_primary: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default=text("false")
-    )
+    is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     availability_status: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default=text(f"'{AvailabilityStatus.ACTIVE.value}'")
     )
@@ -175,9 +173,7 @@ class AlbumVideo(Base):
         CheckConstraint(
             f"availability_status IN ({sql_in(AvailabilityStatus)})", name="availability_status"
         ),
-        CheckConstraint(
-            "youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'", name="youtube_video_id_format"
-        ),
+        CheckConstraint("youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'", name="youtube_video_id_format"),
         Index(
             "idx_album_videos_primary",
             "album_id",
@@ -292,9 +288,7 @@ class ExternalPlatformMetric(Base):
             unique=True,
             postgresql_where=text("platform = 'youtube'"),
         ),
-        Index(
-            "idx_ext_metrics_lookup", "album_id", "platform", text("snapshot_date DESC")
-        ),
+        Index("idx_ext_metrics_lookup", "album_id", "platform", text("snapshot_date DESC")),
         Index(
             "idx_ext_metrics_yt_expiry",
             "expires_at",
@@ -356,9 +350,7 @@ class RankingRun(Base):
     )
 
     __table_args__ = (
-        CheckConstraint(
-            "period_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'", name="period_month_format"
-        ),
+        CheckConstraint("period_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'", name="period_month_format"),
         CheckConstraint(f"ranking_status IN ({sql_in(RankingStatus)})", name="ranking_status"),
         CheckConstraint(
             "total_albums_evaluated IS NULL OR total_albums_evaluated >= 0",
@@ -416,9 +408,7 @@ class MonthlyRanking(Base):
         CheckConstraint(
             "jsonb_typeof(effective_weights) = 'object'", name="effective_weights_is_object"
         ),
-        Index(
-            "idx_monthly_rankings_run", "ranking_run_id", "score_type", "rank_position"
-        ),
+        Index("idx_monthly_rankings_run", "ranking_run_id", "score_type", "rank_position"),
         Index("ix_monthly_rankings_album_id", "album_id"),
     )
 

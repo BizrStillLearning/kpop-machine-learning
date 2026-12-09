@@ -57,3 +57,16 @@
 1. **Kepatuhan Retensi Data YouTube API (Tinggi):** YouTube API Services Developer Policies melarang penyimpanan statistik *Non-Authorized Data* lebih dari 30 hari kalender tanpa *refresh* atau penghapusan. *Mitigasi:* Desain retensi ephemeral ≤ 30 hari untuk data mentah YouTube (`VALID`/`STALE`/`EXPIRED`/`UNAVAILABLE`) sambil memverifikasi kepatuhan penuh penyimpanan skor turunan sebelum implementasi (`PENDING`).
 2. **Keterbatasan Metrik Spotify (Sedang):** Spotify `popularity` (0–100) bukan jumlah stream aktual, tidak punya histori resmi, dan endpoint `audio-features` diblokir di *Development Mode*. *Mitigasi:* Membangun snapshot harian mandiri dan menampilkan *disclaimer* eksplisit di UI/API.
 3. **Risiko Scope Creep ke ML Prematur (Sedang):** *Mitigasi:* Pemisahan tegas Stage 1–2 vs Stage 3–4 (`DEFERRED`).
+
+---
+
+## 6. Status Implementasi (Desember 2026)
+
+| Tahap | Status | Ringkasan |
+| :--- | :--- | :--- |
+| Stage 1 — Data Foundation | **Selesai** (dengan YouTube `DISABLED`) | 9 entitas + migrasi, adapter MusicBrainz & Spotify (diuji *mock*), pipeline Extract→Validate→Normalize→Resolve→Persist, `ingestion_runs`, scheduler CLI dengan *advisory lock*. |
+| Stage 2 — Core Application | **Selesai secara fungsional, data ranking terbatas** | Album Comparison end-to-end; halaman & API Top Albums This Month. Ranking terblokir oleh keputusan `PENDING` dan ketiadaan data YouTube. |
+| Stage 3–4 | `DEFERRED` | Tidak ada kode ML. |
+
+### 6.1 Risiko Baru
+4. **Penghapusan field Spotify (Tinggi):** Spotify Web API Changelog Februari 2026 (`https://developer.spotify.com/documentation/web-api/references/changes/february-2026`) mencantumkan `popularity` (album) serta `followers` dan `popularity` (artist) sebagai **[REMOVED]**; per Desember 2026 belum ada *revert* untuk field tersebut (hanya `external_ids` yang di-*revert* pada Maret 2026). *Mitigasi:* nilai disimpan `NULL`/`UNAVAILABLE`; keputusan sinyal pengganti atau pengajuan akses tingkat bisnis (*Business Tier*) masih `PENDING`.

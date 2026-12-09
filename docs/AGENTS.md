@@ -49,3 +49,15 @@ Dokumen ini menetapkan aturan operasional dan standar kualitas bagi setiap agen 
 ## 4. Gerbang Sebelum Implementasi (`CONFIRMED`)
 
 Penulisan *source code* aplikasi (`frontend/`, `backend/`), instalasi *dependencies*, maupun pembuatan database **tidak boleh dimulai** sebelum pemilik proyek memberikan persetujuan eksplisit untuk memulai Stage 1.
+
+> **Status gerbang (Desember 2026):** Persetujuan eksplisit untuk Stage 1 dan Stage 2 telah diberikan pemilik proyek; implementasi berada di branch `stage-2-core-application`. Stage 3–4 tetap `DEFERRED`.
+
+---
+
+## 5. Aturan Implementasi Aktual (Stage 1–2)
+
+1. **YouTube tetap terkunci:** `YouTubeClient` menolak dibuat tanpa `YOUTUBE_COMPLIANCE_APPROVED=true`; job `youtube_snapshot` selalu `BLOCKED` (belum ada pipeline penyimpanan) dan `youtube_retention` `BLOCKED` sampai persetujuan compliance. Jangan mengaktifkan flag ini tanpa keputusan tertulis pemilik proyek.
+2. **Ranking tidak boleh mengunci keputusan `PENDING`:** job `monthly_ranking` menolak berjalan sampai `RANKING_TIE_METHOD`, `RANKING_MIN_COHORT_SIZE`, dan `RANKING_SPOTIFY_SIGNAL` diisi oleh pemilik proyek. Jangan memberi nilai default di kode.
+3. **Missing data = `NULL`:** CHECK constraint `ck_monthly_rankings_complete_data_policy` dan skema API memastikan data hilang tidak pernah menjadi `0`; jangan melonggarkannya.
+4. **Tidak ada katalog bawaan:** repositori tidak membawa daftar artis/album. Watchlist operator (`config/watchlist.txt`) di-*gitignore*.
+5. **Fixture test bersifat sintetis:** nama/ID di `backend/tests` dan `frontend/src/test` hanya untuk pengujian dan tidak boleh dipakai sebagai data produksi.

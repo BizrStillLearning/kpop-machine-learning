@@ -3,7 +3,7 @@
 Dokumen ini merancang skema **PostgreSQL** (`RECOMMENDED`) sebagai *application database*.
 
 > **Prinsip Pemisahan (`CONFIRMED`):** Database ini hanya menyimpan data aplikasi terstruktur, *snapshot*, dan *provenance*. *Raw datasets* & *processed ML datasets* (Stage 3) serta *model artifacts* (`.joblib`, Stage 4) berada di luar PostgreSQL.
-> **Pemisahan Tahap:** 9 entitas di bawah ini merupakan bagian dari rancangan **Stage 1–2**, sedangkan `model_versions` dan `predictions` berstatus **`DEFERRED` (Stage 4)**. Belum ada database atau migrasi yang dijalankan.
+> **Pemisahan Tahap:** 9 entitas di bawah ini merupakan bagian dari rancangan **Stage 1–2**, sedangkan `model_versions` dan `predictions` berstatus **`DEFERRED` (Stage 4)**. Skema diimplementasikan oleh migrasi Alembic `backend/alembic/versions/0001_initial_schema_stage_1.py` (lihat §5 untuk detail implementasi aktual).
 
 ---
 
@@ -44,6 +44,7 @@ erDiagram
         int track_count
         int version_count
         text cover_image_url
+        varchar musicbrainz_release_group_id UK
         varchar musicbrainz_release_id UK
         varchar spotify_album_id UK
         timestamptz created_at
@@ -189,3 +190,32 @@ erDiagram
 - `idx_ext_metrics_yt_expiry` pada `external_platform_metrics (expires_at) WHERE platform = 'youtube'`
 - `idx_ranking_runs_active` pada `ranking_runs (period_month, ranking_status) WHERE is_latest = TRUE`
 - `idx_monthly_rankings_run` pada `monthly_rankings (ranking_run_id, score_type, rank_position ASC)`
+
+---
+
+## 5. Implementasi Aktual — Migrasi `0001` (Stage 1)
+
+| Item | Implementasi | Status |
+| :--- | :--- | :--- |
+| Entitas | Tepat 9 tabel aktif; `model_versions`/`predictions` **tidak** dibuat | Selesai |
+| PK | `UUID` dengan default `gen_random_uuid()` | Selesai |
+| `albums.musicbrainz_release_group_id` | **Kolom tambahan** (`VARCHAR(36) UNIQUE`, nullable) — album = MusicBrainz *release group*; `musicbrainz_release_id` menyimpan satu *release* representatif. Disetujui pemilik proyek (Des 2026) untuk deduplikasi stabil | `CONFIRMED` (owner) |
+| Nama constraint | Konvensi `pk_/fk_/uq_/ck_/ix_<tabel>_<kolom>`; nama index dokumentasi dipertahankan | Selesai |
+
+### 5.1 Asumsi untuk detail yang sebelumnya `PENDING` (dapat direvisi lewat migrasi baru)
+- **Unique `external_platform_metrics`:** dua *partial unique index* — `uq_ext_metrics_spotify_daily (album_id, snapshot_date) WHERE platform='spotify'` dan `uq_ext_metrics_youtube_daily (album_video_id, snapshot_date) WHERE platform='youtube'` (satu snapshot per hari; dasar *idempotent upsert*).
+- **Bentuk baris per platform** (`ck_external_platform_metrics_platform_shape`): Spotify ⇒ `album_video_id`, `expires_at`, dan kolom YouTube `NULL`; YouTube ⇒ `album_video_id` & `expires_at` wajib, kolom Spotify `NULL`.
+- **Retensi YouTube:** `expires_at > fetched_at AND expires_at <= fetched_at + 30 days`.
+- **Konsistensi video–album:** FK komposit `(album_video_id, album_id) → album_videos(id, album_id)`.
+- **`songs`:** `UNIQUE (album_id, track_number)`, `track_number` = posisi absolut lintas *medium* (1-based); `is_title_track` nullable (`NULL` = tidak diketahui, tidak ditebak).
+- **`ingestion_runs`:** `source_name ∈ {musicbrainz, spotify, youtube}`, `status ∈ {running, succeeded, partial, failed}`, `finished_at` wajib terisi tepat ketika status bukan `running`.
+- **`ranking_runs`:** `period_month` regex `YYYY-MM`; `idx_ranking_runs_active` dibuat **UNIQUE** (maks. satu run `is_latest` per bulan & status).
+- **`monthly_rankings`:** `ck_monthly_rankings_complete_data_policy` — `COMPLETE` wajib punya kedua persentil; `PARTIAL_SCORE` tepat satu. `rank_position` **tidak** unik (penanganan *ties* masih `PENDING`).
+- **`sales_observations`:** `chart_source ∈ {hanteo, circle}`, `period_end >= period_start`, `sales_count >= 0`, `license_reference` wajib; `granularity` tanpa CHECK (nilai belum diputuskan); `ingestion_run_id` nullable. Tidak ada pipeline yang menulis tabel ini (Stage 3).
+- **ON DELETE:** metrik/lagu/video ikut terhapus bila album dihapus (`CASCADE`); `monthly_rankings`, `sales_observations`, dan `albums.artist_id` memakai `RESTRICT`.
+- **Index tambahan:** `ix_albums_artist_id`, `ix_monthly_rankings_album_id`, `ix_external_platform_metrics_ingestion_run_id`, `ix_ingestion_runs_source_status_finished`.
+
+### 5.2 Verifikasi
+- `alembic check` dan test `test_models_match_migration` memastikan model ORM identik dengan migrasi.
+- `backend/tests/integration/test_schema.py` menguji PK/FK/unique/check/partial index pada PostgreSQL 16.
+- Stage 2 **tidak** menambah migrasi baru.

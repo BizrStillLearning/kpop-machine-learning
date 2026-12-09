@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# frontend template holds only the public API URL (no secrets)
+!frontend/.env.local.example
 *.pem
 *.key
 

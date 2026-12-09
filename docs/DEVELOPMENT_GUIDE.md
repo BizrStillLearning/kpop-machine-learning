@@ -2,7 +2,7 @@
 
 Dokumen ini menjadi panduan struktur direktori, urutan implementasi bertahap (**Stage 1 → Stage 2**), dan standar pengembangan ketika implementasi disetujui.
 
-> **Status:** Panduan persiapan (`RECOMMENDED`). Jangan menulis *source code* aplikasi, menginstal *dependencies*, atau membuat database sebelum dokumen perencanaan ini disetujui pemilik proyek.
+> **Status:** Stage 1 dan Stage 2 telah disetujui dan diimplementasikan (Desember 2026). Struktur & perintah aktual ada di §4–§6; §1–§2 dipertahankan sebagai rencana awal.
 
 ---
 
@@ -66,3 +66,82 @@ Implementasi wajib mengikuti urutan *dependency* antarmodul agar tidak ada kompo
 - **Python 3.11+:** `ruff` (lint/format), `mypy` (type-check), dan `pytest` (unit + integration test).
 - **TypeScript:** `strict: true`, ESLint, dan Prettier.
 - **Larangan Commit Secrets & Data Terbatas:** `.env`, `SPOTIFY_CLIENT_SECRET`, `YOUTUBE_API_KEY`, dan dataset pihak ketiga non-open-source dilarang keras masuk ke Git.
+
+---
+
+## 4. Struktur Aktual
+
+```text
+kpop-machine-learning/
+├── .env.example                  # template env lokal — TIDAK ikut repo (di-gitignore oleh pemilik repo)
+├── config/watchlist.example.txt  # contoh watchlist MBID (watchlist.txt di-gitignore)
+├── infra/
+│   ├── docker-compose.yml        # PostgreSQL 16 lokal (host port 5433)
+│   └── postgres/init/            # membuat database kpop_test
+├── backend/
+│   ├── alembic/versions/0001_initial_schema_stage_1.py
+│   ├── app/
+│   │   ├── main.py               # create_app: CORS, request-id, rate limit, error handlers
+│   │   ├── cli.py                # `kpop` CLI
+│   │   ├── core/                 # config, logging, errors, rate_limit
+│   │   ├── db/                   # enums, models (9 entitas), session
+│   │   ├── schemas/              # api.py + external/{musicbrainz,spotify,youtube}.py
+│   │   ├── integrations/         # http.py (retry), musicbrainz.py, spotify.py, youtube.py (DISABLED)
+│   │   ├── ingestion/            # normalize, resolution, runs, *_pipeline, retention
+│   │   ├── services/             # catalog, ranking_engine, ranking
+│   │   ├── jobs/runner.py        # registry + gating + advisory lock
+│   │   └── api/v1/               # health, albums (+compare), rankings
+│   └── tests/{unit,integration}/
+└── frontend/
+    └── src/
+        ├── app/                  # /, /compare, /rankings, not-found, error
+        ├── components/           # ui.tsx, site-header, system-status, compare/*, rankings/*
+        ├── lib/                  # api.ts, types.ts, compare-selection.ts, format.ts, use-api.ts
+        └── test/                 # setup + fixtures sintetis
+```
+
+## 5. Menjalankan Secara Lokal
+
+```bash
+# 1) Database
+docker compose -f infra/docker-compose.yml up -d      # PostgreSQL di localhost:5433
+# Buat .env di root repo. Template .env.example tidak ikut repo (pilihan pemilik repo);
+# daftar variabel lengkap ada di docs/DEPLOYMENT.md §3.1. Semua variabel opsional untuk
+# menjalankan aplikasi lokal; MUSICBRAINZ_USER_AGENT dibutuhkan untuk ingestion.
+
+# 2) Backend
+cd backend
+python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # Linux/macOS: .venv/bin/...
+.venv/Scripts/alembic upgrade head
+.venv/Scripts/uvicorn app.main:app --reload --port 8000           # OpenAPI: http://localhost:8000/docs
+
+# 3) Frontend
+cd ../frontend
+cp .env.local.example .env.local
+npm install
+npm run dev                                                       # http://localhost:3000
+```
+
+### Perintah operator (`kpop`)
+| Perintah | Fungsi |
+| :--- | :--- |
+| `kpop db-check` | Cek koneksi database |
+| `kpop ingest musicbrainz --artist-mbid <MBID> [--from-watchlist]` | Ingest artis + *release group* (butuh `MUSICBRAINZ_USER_AGENT`) |
+| `kpop ingest spotify-snapshot [--album-id <UUID>]` | Snapshot Spotify untuk album yang sudah dipetakan |
+| `kpop link-spotify album|artist <UUID> <SPOTIFY_ID>` | Pemetaan manual ID Spotify yang sudah diverifikasi operator |
+| `kpop jobs list` / `kpop jobs run <job> [--dry-run]` | Daftar & eksekusi job terjadwal |
+
+## 6. Testing & Kualitas
+
+```bash
+cd backend
+.venv/Scripts/pytest            # unit + integration (butuh DB kpop_test; aman: schema di-reset)
+.venv/Scripts/ruff check app tests && .venv/Scripts/mypy app
+
+cd ../frontend
+npm test && npm run typecheck && npm run lint && npm run build
+```
+
+- Test backend memakai `TEST_DATABASE_URL` (default `.../kpop_test`) dan menolak berjalan pada database yang namanya tidak mengandung `kpop_test`.
+- Semua API eksternal di-*mock* (`httpx.MockTransport`; `fetch` di-*stub* pada frontend). Tidak ada test yang memanggil API produksi.
+- Keterbatasan: tidak ada test browser nyata (Playwright) — responsivitas diverifikasi lewat struktur kelas/komponen dan build produksi.

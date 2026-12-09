@@ -59,6 +59,7 @@ Kriteria penilaian: (1) Legalitas & Lisensi, (2) Kredibilitas Sumber, (3) Keleng
 
 ### 4.1 Spotify Web API (`https://developer.spotify.com/documentation/web-api`)
 - **Status Audit:** **`PARTIALLY VERIFIED`** (API resmi tersedia, namun metrik terbatas).
+- **⚠️ Temuan Kritis (Desember 2026):** Spotify Web API Changelog Februari 2026 (`https://developer.spotify.com/documentation/web-api/references/changes/february-2026`) mencantumkan `popularity` (album) serta `followers` dan `popularity` (artist) sebagai **[REMOVED]**; per Desember 2026 belum ada *revert* untuk field tersebut (hanya `external_ids` yang di-*revert* pada Maret 2026). Akibatnya sinyal Spotify untuk ranking 50/50 dan metrik *Album Comparison* **berisiko tidak tersedia**. Implementasi menyimpan nilai tersebut sebagai `NULL` + `data_status = UNAVAILABLE` (tidak pernah `0`); keputusan produk pengganti masih **`PENDING`** pemilik proyek. Endpoint *batch* "Get Several Albums/Artists" juga dihapus; adapter hanya memakai `GET /albums/{id}` dan `GET /artists/{id}`.
 - **Autentikasi & Rate Limit:** OAuth 2.0 *Client Credentials Flow* untuk katalog publik (`HTTP 429` jika melebihi batas laju).
 - **Keterbatasan Development Mode:** Aplikasi baru dibatasi (maksimal 5 *allowlisted users* untuk alur user-auth), dan endpoint penting seperti **`audio-features`, `audio-analysis`, `recommendations`, serta `related-artists` mengembalikan `403 Forbidden`** tanpa persetujuan *Extended Quota*.
 - **Metrik Tersedia vs Tidak Tersedia:**
@@ -99,3 +100,15 @@ Kriteria penilaian: (1) Legalitas & Lisensi, (2) Kredibilitas Sumber, (3) Keleng
 | Aturan Final YouTube Video Mapping | `PENDING` | Menetapkan aturan resmi pemilihan video utama (`title_mv`) dan batas maksimal video per album. |
 | Implementasi Final YouTube Retention | `PENDING` | Verifikasi akhir kepatuhan penyimpanan skor turunan & pembersihan *snapshot* 30 hari terhadap *YouTube API Services Developer Policies*. |
 | Akses Extended Quota Spotify | `NOT APPLICABLE` (Stage 1–2) | `audio-features` tidak digunakan pada Stage 1–2. |
+
+---
+
+## 6. Status Implementasi Integrasi (Stage 1)
+
+| Sumber | Status | Detail |
+| :--- | :--- | :--- |
+| MusicBrainz | **Selesai** (diuji dengan *mock*; live butuh `MUSICBRAINZ_USER_AGENT`) | `User-Agent` wajib & divalidasi; ≤ 1 req/detik (tidak bisa diturunkan); *retry/backoff* 503/429/5xx; paginasi *browse*. Album = *release group* (tipe default `album,ep`, tanpa *secondary type*); *release* representatif dipilih deterministik (tanggal paling awal → track terbanyak → MBID) dan bersifat *sticky*. Tanggal parsial (`YYYY`/`YYYY-MM`) disimpan `NULL`. `version_count`, `agency_name`, `debut_date`, `is_title_track` tidak diisi karena tidak tersedia secara andal. ID Spotify diambil dari *url-rels* MusicBrainz. |
+| Spotify | **Selesai** (diuji dengan *mock*; live butuh kredensial) | *Client Credentials* + cache token (margin 60 detik), refresh otomatis saat 401, *retry* 429 dengan `Retry-After`. Snapshot harian *idempotent*; `popularity`/`followers` opsional (lihat temuan kritis §4.1). Pemetaan manual tersedia via `kpop link-spotify`. |
+| YouTube | **`DISABLED / PENDING`** | Adapter `videos.list` (batch 50 ID) terisolasi dan hanya aktif dengan `YOUTUBE_COMPLIANCE_APPROVED=true`; **tidak ada** pipeline yang menyimpan statistik YouTube. Logika retensi (VALID→STALE ≥ 7 hari, hapus ≥ 30 hari) diuji, tetapi job-nya `BLOCKED`. Kepatuhan terhadap *Developer Policies* dan *Derived Metrics Policy* belum diverifikasi — penghapusan data mentah setelah 30 hari **tidak** otomatis mengizinkan penyimpanan skor turunan. |
+
+Tidak ada dataset, katalog artis, atau data pihak ketiga yang disimpan di repositori.

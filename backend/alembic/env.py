@@ -19,11 +19,7 @@ target_metadata = Base.metadata
 
 def _database_url() -> str:
     x_args = context.get_x_argument(as_dictionary=True)
-    return (
-        x_args.get("db_url")
-        or config.attributes.get("db_url")
-        or get_settings().database_url
-    )
+    return x_args.get("db_url") or config.attributes.get("db_url") or get_settings().database_url
 
 
 def run_migrations_offline() -> None:
@@ -43,9 +39,7 @@ def run_migrations_online() -> None:
     section["sqlalchemy.url"] = _database_url()
     connectable = engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata, compare_type=True
-        )
+        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():
             context.run_migrations()
 
