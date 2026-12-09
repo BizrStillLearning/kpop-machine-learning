@@ -1,0 +1,42 @@
+{
+  "seed": 42,
+  "train_frac": 0.7,
+  "val_frac": 0.15,
+  "cv_folds": 3,
+  "min_rows_per_horizon": 300,
+  "min_eval_rows": 30,
+  "occam_tolerance": 0.02,
+  "grids": {
+    "ridge": {
+      "alpha": [
+        0.1,
+        1.0,
+        10.0
+      ]
+    },
+    "random_forest": {
+      "min_samples_leaf": [
+        1,
+        5
+      ],
+      "max_features": [
+        1.0,
+        0.5
+      ]
+    },
+    "hist_gradient_boosting": {
+      "learning_rate": [
+        0.05,
+        0.1
+      ],
+      "max_leaf_nodes": [
+        15,
+        31
+      ],
+      "min_samples_leaf": [
+        10,
+        20
+      ]
+    }
+  }
+}

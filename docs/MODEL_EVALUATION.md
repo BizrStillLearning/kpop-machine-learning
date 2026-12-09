@@ -56,4 +56,15 @@ Sesuai prinsip penelitian proyek ini, **tidak ada target akurasi arbitrer (misal
 
 ---
 
-> **Catatan Status Implementasi (Desember 2026):** Stage 1–2 telah diimplementasikan tanpa komponen ML apa pun — tidak ada training, artefak `.joblib`, tabel `model_versions`/`predictions`, maupun endpoint prediksi. Dokumen ini tidak berubah dan tetap `DEFERRED` (Stage 3–4).
+## 6. Implementasi Evaluasi Stage 3 & Hasil
+
+**Hasil evaluasi 7 hari: tidak ada. Hasil evaluasi 30 hari: tidak ada.** Tidak ada dataset berlisensi, sehingga tidak ada angka MAE/RMSE/R² yang dapat dilaporkan. Angka dari fixture sintetis di `ml/tests/` hanya memverifikasi mekanika kode dan **bukan hasil penelitian**.
+
+Kerangka yang sudah diimplementasikan (`kpop_ml.evaluation`, `kpop_ml.experiment`):
+- **Metrik** per horizon pada validasi & test: MAE, RMSE, R² (skala asli), RMSLE, R² (skala log), MAPE, MdAPE (MAPE/MdAPE mengabaikan target 0); prediksi negatif di-*clip* ke 0.
+- **Segmentasi** (§3): volume `<10k / 10k–100k / 100k–500k / >500k`, debut vs comeback, tipe album, kuartal.
+- **Promotion gate** (§4), dicatat di `metadata.json`:
+  - `beats_heuristic_baseline` / `beats_linear_baseline` = RMSLE **dan** MdAPE test lebih baik (bila model terpilih adalah Ridge, perbandingan linear tercatat `null`).
+  - `feature_cutoff_enforced` (dijamin oleh konstruksi fitur + test).
+  - `residual_quantiles_validation` (p10/p50/p90 residual log) sebagai dasar interval ketidakpastian.
+  - `eligible_for_phase4_review` — **hanya** kelayakan untuk ditinjau di Stage 4, bukan status siap produksi. Semua artefak berlabel `RESEARCH_ONLY`.

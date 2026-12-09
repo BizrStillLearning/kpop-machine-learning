@@ -50,7 +50,7 @@ Dokumen ini menetapkan aturan operasional dan standar kualitas bagi setiap agen 
 
 Penulisan *source code* aplikasi (`frontend/`, `backend/`), instalasi *dependencies*, maupun pembuatan database **tidak boleh dimulai** sebelum pemilik proyek memberikan persetujuan eksplisit untuk memulai Stage 1.
 
-> **Status gerbang (Desember 2026):** Persetujuan eksplisit untuk Stage 1 dan Stage 2 telah diberikan pemilik proyek; implementasi berada di branch `stage-2-core-application`. Stage 3–4 tetap `DEFERRED`.
+> **Status gerbang (Desember 2026):** Stage 1–2 disetujui dan di-commit (`stage-2-core-application`). Stage 3 (*ML Research*) dimulai di branch `stage-3-ml-research`: pipeline riset tersedia, training **`NO-GO`** karena dataset. Stage 4 `DEFERRED`.
 
 ---
 
@@ -61,3 +61,11 @@ Penulisan *source code* aplikasi (`frontend/`, `backend/`), instalasi *dependenc
 3. **Missing data = `NULL`:** CHECK constraint `ck_monthly_rankings_complete_data_policy` dan skema API memastikan data hilang tidak pernah menjadi `0`; jangan melonggarkannya.
 4. **Tidak ada katalog bawaan:** repositori tidak membawa daftar artis/album. Watchlist operator (`config/watchlist.txt`) di-*gitignore*.
 5. **Fixture test bersifat sintetis:** nama/ID di `backend/tests` dan `frontend/src/test` hanya untuk pengujian dan tidak boleh dipakai sebagai data produksi.
+
+## 6. Aturan Stage 3 (ML Research)
+
+1. **Gerbang lisensi wajib:** data penjualan hanya dibaca melalui `kpop_ml.dataset.load_dataset` dengan manifest yang disetujui pemilik proyek. Jangan menyetel `approved_for_research: true` atas inisiatif agen.
+2. **Tanpa data karangan:** jangan membuat, menyalin dari sumber tak berlisensi, atau men-*scrape* data penjualan (Circle Chart melarang TDM/ML tanpa izin). Fixture sintetis hanya di `ml/tests/` dan wajib berlabel.
+3. **Tanpa klaim prematur:** jangan melaporkan metrik dari fixture sintetis, dan jangan menyebut model "siap produksi". Artefak selalu `RESEARCH_ONLY`.
+4. **Isolasi:** `ml/` tidak diimpor oleh `backend/` atau `frontend/`; tidak ada endpoint prediksi, `model_versions`, atau `predictions` sebelum Stage 4 disetujui.
+5. Dataset (`ml/data/`) dan artefak (`ml/artifacts/`, `*.joblib`) tidak boleh di-commit.

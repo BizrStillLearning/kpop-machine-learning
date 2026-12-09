@@ -162,7 +162,7 @@ erDiagram
    - `data_status`: `CHECK (data_status IN ('VALID', 'STALE', 'EXPIRED', 'UNAVAILABLE'))` untuk membedakan kesegaran data secara eksplisit.
    - `expires_at` (`TIMESTAMPTZ`): Wajib diisi untuk `platform = 'youtube'` (`fetched_at + INTERVAL '30 days'`); `NULL` untuk `spotify`.
    - **Unique Constraints:** Partial unique indexes atau `(album_id, platform, COALESCE(album_video_id, '00000000-0000-0000-0000-000000000000'), snapshot_date)` — *detail final constraint masih `PENDING`*.
-5. **`sales_observations` (Tidak Aktif di Stage 2 — Disimpan untuk Potensi Riset Stage 3):**
+5. **`sales_observations` (Tidak Aktif di Stage 2 — Disimpan untuk Potensi Riset Stage 3; per Des 2026 tetap kosong karena tidak ada sumber berlisensi, lihat DATA_DOCUMENTATION §7):**
    - `chart_source` (`hanteo` / `circle`), `data_origin`, `license_reference`. Tidak digunakan pada ranking Stage 2 (`CONFIRMED`).
 6. **`ranking_runs` (`CONFIRMED`):**
    - Menyimpan metadata setiap eksekusi ranking: `period_month` (`CHAR(7)` `YYYY-MM`), `ranking_status` (`mtd` / `finalized`), `ranking_definition` (`engagement_based`), `weights_used` (`{"spotify": 0.5, "youtube": 0.5}`), `normalization_method` (`percentile_rank`), `missing_data_policy` (`complete_data_default`), `config_version`, `calculated_at`, dan `is_latest`.

@@ -95,7 +95,7 @@ Kriteria penilaian: (1) Legalitas & Lisensi, (2) Kredibilitas Sumber, (3) Keleng
 | Item | Status | Keterangan |
 | :--- | :--- | :--- |
 | Physical Sales pada Stage 2 | `CONFIRMED` | **Tidak digunakan** dalam ranking Stage 2; tidak ada kewajiban kurasi manual pada Stage 2. Tetap dipertahankan sebagai potensi riset Stage 3 (`DEFERRED`). |
-| Akuisisi Dataset Penjualan Fisik (7d & 30d) | `DEFERRED` (Stage 3) | Penelitian dataset legal & bebas *data leakage* dilanjutkan pada Stage 3 (*ML Research*). |
+| Akuisisi Dataset Penjualan Fisik (7d & 30d) | **`NO-GO` / `PENDING` keputusan pemilik** | Diaudit ulang pada Stage 3 (§7): tidak ada dataset berlisensi; butuh lisensi kemitraan Hanteo/Circle. |
 | Metodologi Final Spotify Scoring | `PENDING` | Menentukan apakah memakai *latest popularity* atau *period average popularity* pada ranking bulanan. |
 | Aturan Final YouTube Video Mapping | `PENDING` | Menetapkan aturan resmi pemilihan video utama (`title_mv`) dan batas maksimal video per album. |
 | Implementasi Final YouTube Retention | `PENDING` | Verifikasi akhir kepatuhan penyimpanan skor turunan & pembersihan *snapshot* 30 hari terhadap *YouTube API Services Developer Policies*. |
@@ -112,3 +112,29 @@ Kriteria penilaian: (1) Legalitas & Lisensi, (2) Kredibilitas Sumber, (3) Keleng
 | YouTube | **`DISABLED / PENDING`** | Adapter `videos.list` (batch 50 ID) terisolasi dan hanya aktif dengan `YOUTUBE_COMPLIANCE_APPROVED=true`; **tidak ada** pipeline yang menyimpan statistik YouTube. Logika retensi (VALID→STALE ≥ 7 hari, hapus ≥ 30 hari) diuji, tetapi job-nya `BLOCKED`. Kepatuhan terhadap *Developer Policies* dan *Derived Metrics Policy* belum diverifikasi — penghapusan data mentah setelah 30 hari **tidak** otomatis mengizinkan penyimpanan skor turunan. |
 
 Tidak ada dataset, katalog artis, atau data pihak ketiga yang disimpan di repositori.
+
+---
+
+## 7. Audit Ulang Dataset — Stage 3 *ML Research* (9 Desember 2026)
+
+Semua kandidat di §2 dievaluasi ulang; tidak ada status yang dinaikkan tanpa bukti baru.
+
+| Kandidat | Temuan baru (diverifikasi 9 Des 2026) | Lisensi / izin | 7d | 30d | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Circle Chart** (`https://circlechart.kr`, KMCA/KPIA) | Footer situs memuat larangan eksplisit: *"No unauthorized use for AI/ML training or text and data mining (TDM)."* Tersedia tautan "차트제휴신청" (permohonan kemitraan chart). Halaman API tidak resmi milik pihak ketiga (mis. *scraper* Apify) bukan izin dari KMCA. | Hak cipta; **TDM/ML dilarang tanpa izin** | Mingguan kalender, bukan sejak rilis | Bulanan kalender | **`REJECTED`** tanpa lisensi tertulis |
+| **Hanteo Chart** (`https://www.hanteochart.com`) | Halaman chart mingguan publik (mis. `/en/charts/album/weekly/2025-W01`) hanya menampilkan peringkat top-20, judul, dan artis — **tanpa angka penjualan dan tanpa tanggal rilis**; periode = minggu kalender KST. Halaman *terms* (`/en/terms`, `/terms`) 404; satu-satunya jalur adalah formulir "Partnership". Laporan agregat (Hanteo News, mis. total H1 2026 = 49,53 juta kopi) hanya berisi angka terpilih, bukan dataset. | Hak cipta Hanteo Global; tidak ada lisensi data publik | Konsep *chodong* sesuai, data tidak tersedia | Tidak tersedia | **`PARTIALLY VERIFIED`** (hanya via kemitraan) |
+| **Kaggle: Kpop 4th gen Sales** (`https://www.kaggle.com/datasets/daffashiddiq/kpop-4th-gen-sales`) | Halaman tidak dapat dibaca tanpa render/login; lisensi tetap tidak terverifikasi. Temuan §2 (11 grup, campuran wilayah, tanpa jendela 7d/30d) tetap berlaku. | Tidak diketahui | ✗ | ✗ | **`REJECTED`** |
+| Wikipedia, situs arsip fan, Figshare, GitHub (§2) | Tidak ada perubahan yang mengatasi alasan penolakan. | — | — | — | Tetap seperti §2 |
+
+**Dampak tambahan pada fitur pra-rilis:** `artist.followers`/`popularity` Spotify telah dihapus dari Web API (§4.1) dan YouTube masih `DISABLED`, sehingga **tidak ada sinyal pra-rilis eksternal** yang dapat dipakai saat ini; fitur hanya berasal dari metadata & riwayat penjualan pada dataset itu sendiri.
+
+### 7.1 Kesimpulan Kelayakan Stage 3
+- **Target 7 hari: `NO-GO`** · **Target 30 hari: `NO-GO`** — tidak ada dataset dengan lisensi jelas yang menyediakan target *release-aligned*. **Tidak ada EDA, training, maupun evaluasi pada data nyata** yang dilakukan.
+- Data penjualan sintetis **tidak** digunakan sebagai pengganti. Fixture sintetis hanya ada di `ml/tests/` untuk menguji mekanika pipeline.
+
+### 7.2 Alternatif yang Membutuhkan Keputusan Pemilik Proyek (`PENDING`)
+1. **Lisensi kemitraan** dengan Hanteo Global (formulir *Partnership*) atau KMCA/Circle (*차트제휴신청*) yang secara tertulis mengizinkan riset/ML — satu-satunya jalur yang memenuhi target 7d (*chodong*) dan 30d tepat sejak rilis.
+2. **Dataset kurasi manual** (`CONDITIONAL GO` di §3.1) — **hanya** jika pemilik sumber memberi izin; untuk Circle Chart hal ini dilarang tanpa izin (klausul TDM).
+3. **Reformulasi target** (mis. memprediksi peringkat/eksistensi di chart, atau target bulan kalender) — mengubah definisi produk `CONFIRMED`, sehingga butuh keputusan eksplisit; tidak dilakukan.
+
+Begitu dataset berlisensi tersedia, data dimasukkan melalui `ml/` dengan manifest lisensi (lihat [MODEL_TRAINING.md](MODEL_TRAINING.md) §6); tabel `sales_observations` (Stage 1) dapat diekspor lalu diubah menjadi target lewat `kpop-ml build-targets`.

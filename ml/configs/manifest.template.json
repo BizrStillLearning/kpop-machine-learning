@@ -1,0 +1,13 @@
+{
+  "name": "REPLACE-dataset-name",
+  "version": "REPLACE-1",
+  "target_source": "hanteo",
+  "target_definition": "REPLACE: e.g. Hanteo physical album sales, days 1-7 and 1-30 after release date (KST), single source",
+  "license": "REPLACE: license or agreement name (unknown/empty is refused)",
+  "license_reference": "REPLACE: URL or agreement id proving research use is permitted",
+  "approved_for_research": false,
+  "approved_by": "",
+  "sha256": "REPLACE: sha256 of the dataset CSV (kpop-ml refuses a mismatch)",
+  "collected_at": "YYYY-MM-DD",
+  "notes": ""
+}

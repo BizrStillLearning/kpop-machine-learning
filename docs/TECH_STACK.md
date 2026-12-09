@@ -78,3 +78,14 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
 | Frontend dev | Vitest 5, Testing Library (React 16, user-event 14, jest-dom 8), jsdom 31, ESLint 10 + `eslint-config-next`, Prettier 3 | Unit/komponen test tanpa browser |
 
 **Tidak dipakai (belum dibutuhkan):** Pandas, NumPy (tidak ada transformasi tabular di Stage 1–2), Scikit-learn & Joblib (`DEFERRED`). Tidak ada library chart: grafik perbandingan memakai bar CSS sederhana.
+
+### 3.1 Stage 3 — `ml/` (virtualenv terpisah)
+
+| Paket | Versi terpasang | Alasan |
+| :--- | :--- | :--- |
+| scikit-learn | 1.9.1 | Ridge, RandomForest, HistGradientBoosting, Pipeline/ColumnTransformer (sesuai §2.3) |
+| pandas / numpy | 3.1.2 / 2.5.5 | Validasi & feature engineering tabular |
+| joblib | 1.6.0 | Serialisasi artefak model |
+| pytest, ruff, mypy, pandas-stubs | 9.2 / 0.17 / 2.4 | Kualitas kode |
+
+Dataset memakai CSV (transparan, mudah di-hash); Parquet belum diperlukan. XGBoost/LightGBM tidak dipasang.

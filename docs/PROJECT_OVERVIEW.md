@@ -66,7 +66,9 @@
 | :--- | :--- | :--- |
 | Stage 1 — Data Foundation | **Selesai** (dengan YouTube `DISABLED`) | 9 entitas + migrasi, adapter MusicBrainz & Spotify (diuji *mock*), pipeline Extract→Validate→Normalize→Resolve→Persist, `ingestion_runs`, scheduler CLI dengan *advisory lock*. |
 | Stage 2 — Core Application | **Selesai secara fungsional, data ranking terbatas** | Album Comparison end-to-end; halaman & API Top Albums This Month. Ranking terblokir oleh keputusan `PENDING` dan ketiadaan data YouTube. |
-| Stage 3–4 | `DEFERRED` | Tidak ada kode ML. |
+| Stage 3 — ML Research | **Berjalan; training `NO-GO`** | Audit ulang dataset (Circle Chart melarang TDM/ML tanpa izin; Hanteo tanpa data publik berlisensi). Pipeline riset `ml/` (gerbang lisensi, fitur anti-leakage, split temporal + embargo, baseline & kandidat, evaluasi, artefak) selesai & diuji; tidak ada model terlatih. |
+| Stage 4 | `DEFERRED` | Tidak ada integrasi ML. |
 
 ### 6.1 Risiko Baru
 4. **Penghapusan field Spotify (Tinggi):** Spotify Web API Changelog Februari 2026 (`https://developer.spotify.com/documentation/web-api/references/changes/february-2026`) mencantumkan `popularity` (album) serta `followers` dan `popularity` (artist) sebagai **[REMOVED]**; per Desember 2026 belum ada *revert* untuk field tersebut (hanya `external_ids` yang di-*revert* pada Maret 2026). *Mitigasi:* nilai disimpan `NULL`/`UNAVAILABLE`; keputusan sinyal pengganti atau pengajuan akses tingkat bisnis (*Business Tier*) masih `PENDING`.
+5. **Ketiadaan dataset penjualan berlisensi (Tinggi, Stage 3):** Riset ML tidak dapat menghasilkan model. *Mitigasi:* pipeline siap pakai dengan gerbang lisensi; keputusan lisensi kemitraan Hanteo/KMCA `PENDING` pemilik proyek (DATA_DOCUMENTATION §7.2).
