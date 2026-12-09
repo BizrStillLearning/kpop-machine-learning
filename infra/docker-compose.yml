@@ -1,0 +1,22 @@
+# Local PostgreSQL for development and automated tests. Not a production deployment.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kpop-postgres
+    environment:
+      POSTGRES_USER: kpop
+      POSTGRES_PASSWORD: kpop_local_password   # local-only credential
+      POSTGRES_DB: kpop
+    ports:
+      - "${KPOP_PG_PORT:-5433}:5432"   # host port 5433 avoids clashing with a native PostgreSQL
+    volumes:
+      - kpop_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kpop -d kpop"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  kpop_pgdata:

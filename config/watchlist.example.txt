@@ -1,0 +1,3 @@
+# MusicBrainz artist MBIDs to ingest, one per line. Lines starting with # are ignored.
+# Copy to config/watchlist.txt (gitignored) and add the artists you choose to monitor.
+# This repository intentionally ships no curated catalog.

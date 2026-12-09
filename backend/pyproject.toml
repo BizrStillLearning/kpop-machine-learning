@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kpop-ml-backend"
+version = "0.1.0"
+description = "K-pop Machine Learning — Stage 1 Data Foundation (FastAPI + ingestion)"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",          # HTTP API (RECOMMENDED in TECH_STACK.md)
+    "uvicorn[standard]>=0.30", # ASGI server
+    "sqlalchemy>=2.0.30",      # ORM / Core
+    "alembic>=1.13",           # schema migrations
+    "psycopg[binary]>=3.2",    # PostgreSQL driver
+    "pydantic>=2.8",           # validation
+    "pydantic-settings>=2.4",  # environment configuration
+    "httpx>=0.27",             # HTTP client for external APIs
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[project.scripts]
+kpop = "app.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "db: requires a PostgreSQL test database (TEST_DATABASE_URL)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+plugins = ["pydantic.mypy"]
+strict = false
+warn_unused_ignores = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+exclude = ["alembic/", "tests/"]

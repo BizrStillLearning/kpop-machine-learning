@@ -1,0 +1,99 @@
+"""Application configuration loaded from environment variables (and an optional `.env`)."""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# `.env` is looked up in the repository root and in backend/ (first match wins per variable).
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_ENV_FILES = (_BACKEND_DIR.parent / ".env", _BACKEND_DIR / ".env")
+
+#: MusicBrainz enforces an average of at most one request per second per client.
+MUSICBRAINZ_MIN_ALLOWED_INTERVAL = 1.0
+
+_USER_AGENT_RE = re.compile(r"^\S+/\S+ \(.+\)$")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=_ENV_FILES,
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_env: Literal["local", "test", "production"] = "local"
+    log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
+    allowed_origins: str = "http://localhost:3000"
+
+    database_url: str = "postgresql+psycopg://kpop:kpop_local_password@localhost:5433/kpop"
+
+    musicbrainz_base_url: str = "https://musicbrainz.org/ws/2"
+    musicbrainz_user_agent: str = ""
+    musicbrainz_min_interval_seconds: float = MUSICBRAINZ_MIN_ALLOWED_INTERVAL
+    musicbrainz_release_types: str = "album,ep"
+
+    spotify_accounts_url: str = "https://accounts.spotify.com/api/token"
+    spotify_api_base_url: str = "https://api.spotify.com/v1"
+    spotify_client_id: str = ""
+    spotify_client_secret: SecretStr = SecretStr("")
+
+    youtube_api_base_url: str = "https://www.googleapis.com/youtube/v3"
+    youtube_api_key: SecretStr = SecretStr("")
+    youtube_compliance_approved: bool = False
+
+    http_timeout_seconds: float = Field(default=15.0, gt=0)
+    http_max_retries: int = Field(default=3, ge=0, le=10)
+
+    scheduler_enabled_jobs: str = ""
+
+    @field_validator("musicbrainz_min_interval_seconds")
+    @classmethod
+    def _respect_musicbrainz_rate_limit(cls, value: float) -> float:
+        if value < MUSICBRAINZ_MIN_ALLOWED_INTERVAL:
+            raise ValueError(
+                "MUSICBRAINZ_MIN_INTERVAL_SECONDS must be >= 1.0 (MusicBrainz allows 1 req/s)"
+            )
+        return value
+
+    @field_validator("musicbrainz_user_agent")
+    @classmethod
+    def _validate_user_agent(cls, value: str) -> str:
+        value = value.strip()
+        if value and not _USER_AGENT_RE.match(value):
+            raise ValueError(
+                "MUSICBRAINZ_USER_AGENT must look like 'AppName/1.0 ( contact@example.com )'"
+            )
+        return value
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return _split_csv(self.allowed_origins)
+
+    @property
+    def enabled_jobs(self) -> set[str]:
+        return set(_split_csv(self.scheduler_enabled_jobs))
+
+    @property
+    def release_types(self) -> list[str]:
+        return [t.lower() for t in _split_csv(self.musicbrainz_release_types)]
+
+    @property
+    def spotify_configured(self) -> bool:
+        return bool(self.spotify_client_id and self.spotify_client_secret.get_secret_value())
+
+
+def _split_csv(value: str) -> list[str]:
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
