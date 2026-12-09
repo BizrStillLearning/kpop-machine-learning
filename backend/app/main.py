@@ -20,6 +20,7 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
+from app.ml.registry import ModelRegistry
 
 logger = logging.getLogger("app.api")
 
@@ -75,9 +76,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings.log_level, settings.log_format)
     app = FastAPI(
         title="K-pop Machine Learning API",
-        version="0.2.0",
-        description="Stage 1 Data Foundation + Stage 2 Core Application (no ML endpoints).",
+        version="0.4.0",
+        description=(
+            "Stage 1 Data Foundation + Stage 2 Core Application + Stage 4 ML integration "
+            "(sales prediction is served only when an approved model artifact is configured)."
+        ),
     )
+    # One registry per app: models are loaded lazily once and reused by every request.
+    app.state.model_registry = ModelRegistry(settings.ml_model_paths)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

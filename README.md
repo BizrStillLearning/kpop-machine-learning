@@ -6,7 +6,7 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 > 1. **Stage 1 — Data Foundation:** Fondasi integrasi, *ingestion*, validasi, normalisasi, dan penyimpanan data (MusicBrainz API, Spotify Web API, YouTube Data API v3).
 > 2. **Stage 2 — Core Application (Active):** Pengembangan fitur **Album Comparison** dan **Top Albums This Month** (berbasis **Digital Popularity / Engagement Ranking**: 50% Spotify + 50% YouTube, **bukan** *physical sales ranking*).
 > 3. **Stage 3 — ML Research (`DEFERRED`):** Riset dataset legal, EDA, baseline, eksperimen, dan evaluasi model secara terpisah.
-> 4. **Stage 4 — ML Integration (`DEFERRED`):** Integrasi model ke aplikasi hanya setelah dataset dan evaluasi memenuhi kriteria kelayakan.
+> 4. **Stage 4 — ML Integration:** Jalur integrasi model ke aplikasi sudah dibangun; prediksi hanya aktif setelah dataset dan evaluasi memenuhi kriteria kelayakan (saat ini `UNAVAILABLE`).
 
 ---
 
@@ -25,9 +25,9 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 1. **Album Comparison** — Membandingkan 2–4 album melalui `POST /api/v1/albums/compare` berdasarkan metadata, metrik Spotify (*popularity score* 0–100 & *followers* — bukan stream aktual), dan metrik YouTube (*views*, *likes*, *comments* — bukan penjualan fisik), lengkap dengan sumber dan waktu pembaruan.
 2. **Top Albums This Month** — **Engagement-Based Digital Popularity / Engagement Ranking** (50% Spotify, 50% YouTube, *Percentile Rank*, kebijakan *Complete Data Default* + *Partial Ranking* berlabel `PARTIAL SCORE`) menggunakan data terverifikasi tanpa penjualan fisik di Stage 2.
 
-### Deferred Features (Stage 3–4 — `DEFERRED`)
-3. **Album Sales Prediction — 7 Days (`DEFERRED`)** — Tetap menjadi tujuan jangka panjang; tidak boleh diimplementasikan pada Stage 1–2.
-4. **Album Sales Prediction — 30 Days (`DEFERRED`)** — Tetap menjadi tujuan jangka panjang; data penjualan bulan kalender tidak boleh dianggap sebagai penjualan 30 hari pertama pascarilis.
+### Album Sales Prediction (Stage 4 — terintegrasi, belum ada model)
+3. **Album Sales Prediction — 7 Days** — Endpoint & halaman `/predictions` tersedia; status **`UNAVAILABLE`** sampai ada model yang lolos *promotion gate*.
+4. **Album Sales Prediction — 30 Days** — Sama seperti di atas; target adalah 30 hari pertama pascarilis, bukan penjualan bulan kalender.
 
 ---
 
@@ -40,7 +40,7 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | **Database** | PostgreSQL (PaaS: Neon/Supabase) | Stage 1–2 | `RECOMMENDED` (PaaS terpisah `CONFIRMED`; provider konkret `PENDING`) |
 | **Scheduler** | Scheduled Cron (GitHub Actions / PaaS Cron) | Stage 1–2 | `CONFIRMED` (Cron jobs); provider konkret `PENDING` |
 | **Data Processing** | Python, Pandas, NumPy | Stage 1 & 3 | `RECOMMENDED` |
-| **Machine Learning** | Scikit-learn, Joblib, Pandas, NumPy | Stage 3 (pipeline riset `ml/`), Stage 4 `DEFERRED` | `RECOMMENDED` |
+| **Machine Learning** | Scikit-learn, Joblib, Pandas, NumPy | Stage 3 (pipeline riset `ml/`), Stage 4 (inferensi di backend) | `RECOMMENDED` |
 | **Lisensi Repo** | MIT License (*source code* saja) | Seluruh tahap | `CONFIRMED` |
 
 ---
@@ -55,15 +55,18 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy* |
 | Spotify `popularity`/`followers` | **Risiko**: dihapus dari Web API (changelog Feb 2026); disimpan `NULL` bila tidak tersedia |
 | Stage 3 — ML Research | **Dimulai (branch `stage-3-ml-research`)**: audit ulang dataset → **`NO-GO`** (tidak ada data penjualan berlisensi); pipeline riset offline `ml/` selesai & diuji; **tidak ada model terlatih** |
-| Stage 4 — ML Integration | `DEFERRED` |
+| Stage 4 — ML Integration | **Integrasi selesai, prediksi `UNAVAILABLE`**: `GET /api/v1/models/active`, `POST /api/v1/predictions/sales`, halaman `/predictions`, loader artefak dengan validasi gate/checksum/versi. **Tidak ada model** yang dapat dilayani karena Phase 3 tidak menghasilkan artefak (dataset `NO-GO`) |
 
 ### Quick Start
 ```bash
 docker compose -f infra/docker-compose.yml up -d
 cd backend && python -m venv .venv && .venv/Scripts/pip install -e ".[dev]" && .venv/Scripts/alembic upgrade head
+.venv/Scripts/pip install -e ../ml   # opsional: runtime prediksi Stage 4
 .venv/Scripts/uvicorn app.main:app --port 8000
 cd ../frontend && npm install && npm run dev
 ```
+
+**Status fitur:** aktif — Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
 Detail perintah, testing, dan variabel lingkungan: [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §4–§6 dan [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §3.
 
 ---
@@ -77,10 +80,10 @@ Detail perintah, testing, dan variabel lingkungan: [docs/DEVELOPMENT_GUIDE.md](d
 | [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | Arsitektur bertahap, desain *Data Foundation* Stage 1, snapshot, dan retensi YouTube |
 | [docs/TECH_STACK.md](docs/TECH_STACK.md) | Evaluasi teknologi usulan, *trade-off*, dan lisensi MIT |
 | [docs/DATA_DOCUMENTATION.md](docs/DATA_DOCUMENTATION.md) | Riset sumber data, audit dataset historis, spesifikasi metrik Spotify/YouTube, & retensi YouTube |
-| [docs/MODEL_DOCUMENTATION.md](docs/MODEL_DOCUMENTATION.md) | Spesifikasi masalah ML (`DEFERRED`), target, fitur, dan pencegahan *data leakage* |
+| [docs/MODEL_DOCUMENTATION.md](docs/MODEL_DOCUMENTATION.md) | Spesifikasi masalah ML, target, fitur, pencegahan *data leakage*, dan integrasi Stage 4 (§8) |
 | [docs/MODEL_TRAINING.md](docs/MODEL_TRAINING.md) | Alur kerja training (`DEFERRED`), *temporal validation*, dan *model versioning* |
 | [docs/MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md) | Metrik evaluasi (`DEFERRED`), strategi baseline, dan *promotion gate* |
-| [docs/API_SPECIFICATION.md](docs/API_SPECIFICATION.md) | Kontrak REST API FastAPI (`POST /api/v1/albums/compare`, dll.) untuk Stage 2 & Stage 4 (`DEFERRED`) |
+| [docs/API_SPECIFICATION.md](docs/API_SPECIFICATION.md) | Kontrak REST API FastAPI (`POST /api/v1/albums/compare`, dll.) untuk Stage 2 & Stage 4 (prediksi: `/models/active`, `/predictions/sales`) |
 | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Skema PostgreSQL (9 entitas aktif Stage 1–2 termasuk `album_videos` & `ranking_runs`; ML `DEFERRED`) |
 | [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) | Struktur direktori rencana, urutan implementasi Stage 1–2, dan standar kode |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Arsitektur PaaS terpisah (`CONFIRMED`), evaluasi provider (`PENDING`), & scheduler Cron |

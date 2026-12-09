@@ -3,7 +3,7 @@
 Dokumen ini merancang skema **PostgreSQL** (`RECOMMENDED`) sebagai *application database*.
 
 > **Prinsip Pemisahan (`CONFIRMED`):** Database ini hanya menyimpan data aplikasi terstruktur, *snapshot*, dan *provenance*. *Raw datasets* & *processed ML datasets* (Stage 3) serta *model artifacts* (`.joblib`, Stage 4) berada di luar PostgreSQL.
-> **Pemisahan Tahap:** 9 entitas di bawah ini merupakan bagian dari rancangan **Stage 1–2**, sedangkan `model_versions` dan `predictions` berstatus **`DEFERRED` (Stage 4)**. Skema diimplementasikan oleh migrasi Alembic `backend/alembic/versions/0001_initial_schema_stage_1.py` (lihat §5 untuk detail implementasi aktual).
+> **Pemisahan Tahap:** 9 entitas di bawah ini merupakan bagian dari rancangan **Stage 1–2**. `model_versions` dan `predictions` **tidak dibuat** pada Stage 4 (lihat §3). Skema diimplementasikan oleh migrasi Alembic `backend/alembic/versions/0001_initial_schema_stage_1.py` (lihat §5 untuk detail implementasi aktual).
 
 ---
 
@@ -174,10 +174,11 @@ erDiagram
 
 ---
 
-## 3. Entitas Ditunda — Stage 4 (`DEFERRED`) & `NOT APPLICABLE`
+## 3. Entitas Ditunda (`DEFERRED`, dievaluasi ulang di Stage 4) & `NOT APPLICABLE`
 
-- **`model_versions` (`DEFERRED`):** Metadata artefak `.joblib` Stage 4.
-- **`predictions` (`DEFERRED`):** Hasil inferensi prediksi penjualan 7d & 30d Stage 4.
+- **`model_versions` (`DEFERRED`, dievaluasi Stage 4 — tidak dibuat):** versi model dibaca dari `metadata.json` artefak yang dikonfigurasi (`ML_MODEL_*_PATH`) dan divalidasi saat dimuat; satu model aktif per horizon tidak memerlukan tabel.
+- **`predictions` (`DEFERRED`, dievaluasi Stage 4 — tidak dibuat):** prediksi dihitung *on demand* dan tidak disimpan; belum ada kebutuhan riwayat prediksi. Bila kelak dibutuhkan (audit/monitoring drift), tambahkan lewat migrasi baru yang *backward-compatible*.
+- **Stage 4 membaca** `albums`, `artists`, dan `sales_observations` (sumber riwayat penjualan fitur) **tanpa menulis**. Tidak ada migrasi baru.
 - **`users` (`NOT APPLICABLE`):** Tidak diperlukan pada Stage 1–2 (~100 pengguna tanpa login publik).
 
 ---

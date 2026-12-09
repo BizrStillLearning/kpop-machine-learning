@@ -28,7 +28,7 @@ from sklearn.base import clone
 from . import __version__
 from .dataset import HORIZONS, DatasetManifest, sha256_file
 from .evaluation import regression_metrics, residual_quantiles, segment_metrics
-from .features import FEATURES, build_features
+from .features import FEATURE_SCHEMA_VERSION, FEATURES, build_features
 from .models import COMPLEXITY_ORDER, HeuristicBaseline, make_candidates
 from .splits import expanding_folds, temporal_split
 
@@ -252,8 +252,8 @@ def run_experiment(
         target_dir.mkdir(parents=True, exist_ok=True)
         metadata: dict[str, Any] = {
             "status": "RESEARCH_ONLY",
-            "notice": "Offline research artifact. Not validated for production; "
-            "not served by any API.",
+            "notice": "Offline research artifact. Not validated for production. The Stage 4 "
+            "API serves it only if an operator configures its path and the promotion gate passed.",
             "run_id": run_id,
             "model_version": f"research-{run_id}-{horizon}",
             "target_horizon": horizon,
@@ -268,6 +268,7 @@ def run_experiment(
                 "license_reference": manifest.license_reference,
             },
             "feature_list": list(FEATURES),
+            "feature_schema_version": FEATURE_SCHEMA_VERSION,
             "config": config,
             "library_versions": {
                 "python": platform.python_version(),

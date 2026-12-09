@@ -10,9 +10,9 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
 | :--- | :--- | :--- | :--- | :--- |
 | **Frontend** | Next.js, TypeScript, Tailwind CSS | Stage 2 | `RECOMMENDED` | Standar industri, SSR/SEO baik, *type-safety* kuat |
 | **Backend** | Python, FastAPI | Stage 1–2 | `RECOMMENDED` | Ekosistem satu bahasa dengan data/ML, performa tinggi, auto-docs OpenAPI |
-| **Machine Learning** | Python, Pandas, NumPy, Scikit-learn | Stage 1 (Pandas/NumPy) & Stage 3–4 (`DEFERRED`: Scikit-learn) | `RECOMMENDED` | Matang untuk data tabular, mudah diaudit, minim *over-engineering* |
+| **Machine Learning** | Python, Pandas, NumPy, Scikit-learn | Stage 3 (riset `ml/`) & Stage 4 (inferensi di backend) | `RECOMMENDED` | Matang untuk data tabular, mudah diaudit, minim *over-engineering* |
 | **Database** | PostgreSQL | Stage 1–2 | `RECOMMENDED` | Relasional kuat, integritas data tinggi, mendukung time-series dasar |
-| **Model Storage** | Joblib | Stage 4 (`DEFERRED`) | `RECOMMENDED` | Standar serialisasi Scikit-learn, ringan untuk integrasi masa depan |
+| **Model Storage** | Joblib | Stage 3–4 | `RECOMMENDED` | Standar serialisasi Scikit-learn, ringan untuk integrasi masa depan |
 | **Dataset Storage** | CSV dan/atau Parquet | Stage 1 & Stage 3 | `RECOMMENDED` | CSV untuk transparansi/inspeksi manusia; Parquet untuk efisiensi skema & tipe data |
 
 ---
@@ -58,7 +58,7 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
 - **Trade-off:**
   - *Pro:* Tidak memerlukan server MLflow/registry berat pada fase awal.
   - *Kontra:* File `.joblib` (berbasis pickle) **terikat pada versi Python dan Scikit-learn** serta tidak boleh dimuat dari sumber yang tidak tepercaya karena risiko keamanan eksekusi kode.
-- **Mitigasi:** Pin versi library secara ketat dan simpan checksum SHA-256 pada tabel `model_versions`.
+- **Mitigasi:** Pin versi library secara ketat dan simpan checksum SHA-256 artefak. *Implementasi Stage 4:* checksum & versi scikit-learn disimpan di `metadata.json` dan diverifikasi loader; tabel `model_versions` tidak dibuat.
 
 ### 2.6 Dataset Storage: CSV dan/atau Parquet (`RECOMMENDED`)
 - **Strategi Hibrid yang Disarankan:**
@@ -77,7 +77,7 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
 | Frontend | Next.js 16.5 (App Router), React 19.3, TypeScript 5.9 (`strict`), Tailwind CSS 4.3 | Sesuai §2.1; TypeScript 5.9 dipilih karena `eslint-config-next` mensyaratkan `< 6.1` |
 | Frontend dev | Vitest 5, Testing Library (React 16, user-event 14, jest-dom 8), jsdom 31, ESLint 10 + `eslint-config-next`, Prettier 3 | Unit/komponen test tanpa browser |
 
-**Tidak dipakai (belum dibutuhkan):** Pandas, NumPy (tidak ada transformasi tabular di Stage 1–2), Scikit-learn & Joblib (`DEFERRED`). Tidak ada library chart: grafik perbandingan memakai bar CSS sederhana.
+**Tidak dipakai di Stage 1–2:** Pandas, NumPy, Scikit-learn & Joblib (baru dipakai backend sejak Stage 4, §3.2). Tidak ada library chart: grafik perbandingan memakai bar CSS sederhana.
 
 ### 3.1 Stage 3 — `ml/` (virtualenv terpisah)
 
@@ -89,3 +89,11 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
 | pytest, ruff, mypy, pandas-stubs | 9.2 / 0.17 / 2.4 | Kualitas kode |
 
 Dataset memakai CSV (transparan, mudah di-hash); Parquet belum diperlukan. XGBoost/LightGBM tidak dipasang.
+
+### 3.2 Stage 4 — runtime inferensi di backend
+
+| Paket | Versi | Catatan |
+| :--- | :--- | :--- |
+| `kpop-ml` (lokal, `pip install -e ../ml`) | 0.4.0 | Membawa scikit-learn 1.9.1, pandas 3.1.2, numpy 2.5.5, joblib 1.6.0. Opsional: tanpa paket ini backend berjalan dengan prediksi `ML_RUNTIME_MISSING`. Versi scikit-learn harus sama persis dengan versi training artefak. |
+
+Tidak ada dependency frontend baru (tanpa library chart/UI tambahan).

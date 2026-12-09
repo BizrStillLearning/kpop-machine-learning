@@ -3,8 +3,11 @@ import type {
   ApiErrorBody,
   CompareResponse,
   HealthResponse,
+  Horizon,
+  ModelsStatusResponse,
   MonthlyRankingResponse,
   Paginated,
+  SalesPredictionResponse,
 } from "./types";
 
 export const API_BASE_URL = (
@@ -113,4 +116,15 @@ export const api = {
     },
     signal?: AbortSignal,
   ) => request<MonthlyRankingResponse>(`/api/v1/rankings/monthly${query(params)}`, { signal }),
+
+  activeModels: (signal?: AbortSignal) =>
+    request<ModelsStatusResponse>("/api/v1/models/active", { signal }),
+
+  predictSales: (albumId: string, horizons: Horizon[], signal?: AbortSignal) =>
+    request<SalesPredictionResponse>("/api/v1/predictions/sales", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ album_id: albumId, horizons }),
+      signal,
+    }),
 };

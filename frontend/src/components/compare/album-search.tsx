@@ -13,16 +13,22 @@ import { AlbumCover, EmptyState, ErrorState, LoadingRows } from "../ui";
 export function AlbumSearch({
   selectedIds,
   onSelect,
+  maxSelected = MAX_COMPARE,
+  actionLabel = "Tambah",
 }: {
   selectedIds: string[];
   onSelect: (album: AlbumSummary) => void;
+  /** Disables further selection once reached (comparison: 4). */
+  maxSelected?: number;
+  /** Verb on the result buttons ("Tambah" for comparison, "Pilih" for prediction). */
+  actionLabel?: string;
 }) {
   const [term, setTerm] = useState("");
   const debounced = useDebounced(term.trim(), 300);
   const result = useApi(debounced ? `search:${debounced}` : null, (signal) =>
     api.listAlbums({ search: debounced, limit: 8 }, signal),
   );
-  const full = selectedIds.length >= MAX_COMPARE;
+  const full = selectedIds.length >= maxSelected;
 
   return (
     <div className="space-y-3">
@@ -73,10 +79,12 @@ export function AlbumSearch({
                   type="button"
                   onClick={() => onSelect(album)}
                   disabled={selected || full}
-                  aria-label={selected ? `${album.title} sudah dipilih` : `Tambah ${album.title}`}
+                  aria-label={
+                    selected ? `${album.title} sudah dipilih` : `${actionLabel} ${album.title}`
+                  }
                   className="shrink-0 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                 >
-                  {selected ? "Dipilih" : full ? "Penuh" : "Tambah"}
+                  {selected ? "Dipilih" : full ? "Penuh" : actionLabel}
                 </button>
               </li>
             );

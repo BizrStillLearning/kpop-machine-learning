@@ -11,15 +11,15 @@ Dokumen ini menetapkan aturan operasional dan standar kualitas bagi setiap agen 
 - **Fitur Aktif (Stage 2):**
   1. **Album Comparison** (`POST /api/v1/albums/compare`, 2–4 album).
   2. **Top Albums This Month** (**Digital Popularity / Engagement Ranking**: *Engagement-Based*, 50% Spotify / 50% YouTube, *Percentile Rank*, *Complete Data Default* + *Partial Ranking* berlabel `PARTIAL SCORE`).
-- **Fitur Ditunda (`DEFERRED` ke Stage 3–4):**
-  3. **Album Sales Prediction — 7 Days (`DEFERRED`)**
-  4. **Album Sales Prediction — 30 Days (`DEFERRED`)**
+- **Fitur Stage 4 (terintegrasi, `UNAVAILABLE` tanpa model yang disetujui):**
+  3. **Album Sales Prediction — 7 Days**
+  4. **Album Sales Prediction — 30 Days**
 
 ---
 
 ## 2. Aturan Keras (*Hard Rules*) untuk Agen & Pengembang
 
-1. **Patuhi Status Fitur:** Jangan mengimplementasikan fitur `DEFERRED` (training model, `model_versions`, `predictions`, atau `/predictions/sales`) maupun mengubah status `DEFERRED` menjadi aktif tanpa persetujuan eksplisit pemilik proyek.
+1. **Patuhi Status Fitur:** Jangan mengimplementasikan fitur `DEFERRED` maupun mengubah status fitur menjadi aktif tanpa persetujuan eksplisit pemilik proyek. Stage 4 (endpoint prediksi) disetujui Des 2026; **mengaktifkan** model (mengisi `ML_MODEL_*_PATH`) tetap keputusan pemilik proyek.
 2. **Jangan Memperluas Ruang Lingkup:** Jangan menambahkan fitur di luar cakupan atau mewajibkan kurasi manual *physical sales* pada Stage 2.
 3. **Jangan Mengarang Data atau API:**
    - Jangan membuat dataset sintetis/palsu dan menyajikannya sebagai data penjualan asli.
@@ -50,7 +50,7 @@ Dokumen ini menetapkan aturan operasional dan standar kualitas bagi setiap agen 
 
 Penulisan *source code* aplikasi (`frontend/`, `backend/`), instalasi *dependencies*, maupun pembuatan database **tidak boleh dimulai** sebelum pemilik proyek memberikan persetujuan eksplisit untuk memulai Stage 1.
 
-> **Status gerbang (Desember 2026):** Stage 1–2 disetujui dan di-commit (`stage-2-core-application`). Stage 3 (*ML Research*) dimulai di branch `stage-3-ml-research`: pipeline riset tersedia, training **`NO-GO`** karena dataset. Stage 4 `DEFERRED`.
+> **Status gerbang (Desember 2026):** Stage 1–2 disetujui dan di-commit (`stage-2-core-application`). Stage 3 (*ML Research*) dimulai di branch `stage-3-ml-research`: pipeline riset tersedia, training **`NO-GO`** karena dataset. Stage 4 (*ML Integration*) dimulai di branch `stage-4-ml-integration`: jalur serving selesai, fitur prediksi `UNAVAILABLE` karena tidak ada model.
 
 ---
 
@@ -67,5 +67,13 @@ Penulisan *source code* aplikasi (`frontend/`, `backend/`), instalasi *dependenc
 1. **Gerbang lisensi wajib:** data penjualan hanya dibaca melalui `kpop_ml.dataset.load_dataset` dengan manifest yang disetujui pemilik proyek. Jangan menyetel `approved_for_research: true` atas inisiatif agen.
 2. **Tanpa data karangan:** jangan membuat, menyalin dari sumber tak berlisensi, atau men-*scrape* data penjualan (Circle Chart melarang TDM/ML tanpa izin). Fixture sintetis hanya di `ml/tests/` dan wajib berlabel.
 3. **Tanpa klaim prematur:** jangan melaporkan metrik dari fixture sintetis, dan jangan menyebut model "siap produksi". Artefak selalu `RESEARCH_ONLY`.
-4. **Isolasi:** `ml/` tidak diimpor oleh `backend/` atau `frontend/`; tidak ada endpoint prediksi, `model_versions`, atau `predictions` sebelum Stage 4 disetujui.
+4. **Isolasi (diperbarui Stage 4):** backend hanya mengimpor `kpop_ml.inference` (beserta modul fitur/target yang dipakainya) secara *lazy*; frontend tidak mengimpor `ml/`. Tabel `model_versions`/`predictions` tidak dibuat.
 5. Dataset (`ml/data/`) dan artefak (`ml/artifacts/`, `*.joblib`) tidak boleh di-commit.
+
+## 7. Aturan Stage 4 (ML Integration)
+
+1. **Tanpa model dummy:** jangan membuat, melatih, atau mengonfigurasi model dari data sintetis/karangan untuk "mengaktifkan" fitur. Artefak sintetis hanya boleh dibuat di dalam test (`ml/tests`, `backend/tests/ml_fixtures.py`).
+2. **Satu implementasi fitur:** fitur inferensi wajib memakai `kpop_ml.features`/`kpop_ml.inference`; jangan menyalin logika fitur ke backend. Perubahan fitur wajib menaikkan `FEATURE_SCHEMA_VERSION`.
+3. **Jangan melonggarkan loader:** pemeriksaan gate, checksum, versi scikit-learn, skema fitur, dan horizon di `load_artifact` tidak boleh dilewati.
+4. **Data hilang tetap hilang:** input wajib yang tidak ada → `INSUFFICIENT_DATA`; jangan mengisi riwayat penjualan atau tanggal yang tidak diketahui.
+5. **Kejujuran UI:** setiap angka prediksi wajib tampil bersama label estimasi, rentang, versi model, dan keterbatasan.

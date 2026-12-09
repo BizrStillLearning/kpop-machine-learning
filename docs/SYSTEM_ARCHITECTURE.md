@@ -2,7 +2,7 @@
 
 ## 1. Prinsip Arsitektur
 
-1. **Staged Architecture (`CONFIRMED`):** Stage 1–2 membangun *Data Foundation* dan *Core Application* (*Album Comparison* & *Top Albums This Month*) tanpa ketergantungan pada model ML. Stage 3–4 (*ML Research* & *ML Integration*) berstatus `DEFERRED`.
+1. **Staged Architecture (`CONFIRMED`):** Stage 1–2 membangun *Data Foundation* dan *Core Application* (*Album Comparison* & *Top Albums This Month*) tanpa ketergantungan pada model ML. Stage 3 (*ML Research*) membangun pipeline riset; Stage 4 (*ML Integration*) menambahkan jalur *serving* prediksi yang hanya aktif bila ada model yang lolos evaluasi (§7).
 2. **Modular Monolith (`RECOMMENDED`):** Satu layanan FastAPI modular dan satu frontend Next.js pada arsitektur PaaS terpisah (`CONFIRMED`), ideal untuk ~100 pengguna awal.
 3. **Data Provenance & Policy Compliance:** Setiap data eksternal mencatat asal sumber, waktu pengambilan (`fetched_at`), status kesegaran, dan aturan retensi platform.
 
@@ -68,8 +68,8 @@ flowchart LR
 
 ---
 
-## 5. Stage 3 & 4 — ML Research & Integration (`DEFERRED`)
-**Status Des 2026:** pipeline ML offline Stage 3 telah dibangun di `ml/` (paket `kpop_ml`, virtualenv terpisah, tidak diimpor backend/frontend; artefak Joblib lokal berlabel `RESEARCH_ONLY`), tetapi belum pernah dijalankan pada data nyata karena dataset `NO-GO`. `model_versions` dan `predictions` tetap ditunda (Stage 4). Pipeline ML offline, *Joblib artifacts*, `model_versions`, dan `predictions` ditunda hingga Stage 3 membuktikan kelayakan dataset dan model.
+## 5. Stage 3 & 4 — ML Research & Integration
+**Status Des 2026:** pipeline ML offline Stage 3 dibangun di `ml/` (paket `kpop_ml`; artefak Joblib lokal berlabel `RESEARCH_ONLY`), tetapi belum pernah dijalankan pada data nyata karena dataset `NO-GO`. Stage 4 mengintegrasikan `kpop_ml.inference` ke backend (§7); tanpa artefak yang sah, fitur prediksi berstatus `UNAVAILABLE`. `model_versions` dan `predictions` tetap tidak dibuat (versi model dibaca dari `metadata.json`; prediksi tidak disimpan).
 
 ---
 
@@ -91,3 +91,22 @@ flowchart LR
 - **Ranking engine** (`services/ranking_engine.py`): persentil dihitung per sumber atas seluruh album yang memiliki data valid sumber tersebut pada periode itu (`RECOMMENDED`); `COMPLETE` = 0,5·Spotify + 0,5·YouTube; `PARTIAL_SCORE` = 100% sumber yang tersedia; album tanpa data dikeluarkan; posisi memakai *standard competition ranking* per kelompok. Parameter `PENDING` wajib dari konfigurasi.
 - **Sinyal YouTube:** Δ views = snapshot terakhir − snapshot pertama video `is_primary` aktif dalam bulan (min. 2 tanggal berbeda; delta negatif dianggap tidak tersedia). Hanya dibaca jika compliance disetujui.
 - **Frontend:** client components memanggil API langsung (`NEXT_PUBLIC_API_BASE_URL`); tidak ada cache sisi klien selain data sebelumnya yang dipertahankan selama request baru berjalan.
+
+---
+
+## 7. Implementasi Aktual Stage 4 — ML Integration
+
+```mermaid
+flowchart LR
+    ART[("Artefak Phase 3\nmodel.joblib + metadata.json\n(di luar Git)")] -- "ML_MODEL_7D_PATH / ML_MODEL_30D_PATH" --> REG["app/ml/registry.py\nload sekali + validasi\n(kpop_ml.inference.load_artifact)"]
+    DB[("PostgreSQL\nalbums · artists · sales_observations")] --> SVC["services/prediction.py\n(katalog -> records)"]
+    REG --> SVC
+    SVC --> FEAT["kpop_ml.inference.prepare_features\n(kode fitur yang sama dengan training)"] --> PRED["kpop_ml.inference.predict"]
+    PRED --> API["GET /models/active\nPOST /predictions/sales"] --> FE["Next.js /predictions"]
+```
+
+- **Dependensi:** `kpop_ml` dipasang ke virtualenv backend (`pip install -e ../ml`) dan diimpor secara *lazy*. Tanpa paket ini API tetap berjalan; horizon berstatus `ML_RUNTIME_MISSING`.
+- **Siklus hidup model:** dimuat saat pertama dibutuhkan, disimpan di `app.state.model_registry`, dipakai ulang oleh setiap request; mengganti artefak memerlukan restart proses.
+- **Tanpa penulisan data:** inferensi hanya membaca katalog; data training dan `sales_observations` tidak diubah (diuji).
+- **Logging:** penolakan artefak dicatat dengan `horizon` + `code`; kegagalan prediksi dengan `horizon`, `model_version`, dan tipe exception — tanpa path, isi data, atau pesan internal ke klien.
+- **Frontend:** halaman `/predictions` memanggil `/models/active` lalu `/predictions/sales`; state loading/empty/error/unavailable/sukses eksplisit dan disclaimer "estimasi model, bukan angka aktual" selalu tampil bersama hasil.

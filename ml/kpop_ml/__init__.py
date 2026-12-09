@@ -1,7 +1,8 @@
-"""Stage 3 — offline ML research pipeline for K-pop physical album sales prediction.
+"""K-pop physical album sales prediction: offline research pipeline (Stage 3) and the
+inference helpers used by the backend API (Stage 4, :mod:`kpop_ml.inference`).
 
-Research only: nothing in this package is imported by the backend API or the frontend,
-and no artifact produced here is considered production-ready (Stage 4 is a separate gate).
+No artifact produced here is considered production-ready; artifacts are labelled
+``RESEARCH_ONLY`` and are served only after an operator explicitly configures them.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

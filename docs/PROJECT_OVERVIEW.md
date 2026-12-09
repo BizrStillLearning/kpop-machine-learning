@@ -11,7 +11,7 @@
 1. **Stage 1 — Data Foundation (`CONFIRMED`):** Membangun fondasi integrasi, *ingestion*, validasi, normalisasi, dan penyimpanan data dari MusicBrainz API, Spotify Web API, dan YouTube Data API v3.
 2. **Stage 2 — Core Application (`CONFIRMED`):** Mengembangkan dua fitur aktif: **Album Comparison** dan **Top Albums This Month**.
 3. **Stage 3 — ML Research (`CONFIRMED` / `DEFERRED`):** Melanjutkan penelitian dataset legal, EDA, penilaian kualitas data, baseline model, eksperimen, dan evaluasi secara terpisah.
-4. **Stage 4 — ML Integration (`CONFIRMED` / `DEFERRED`):** Mengintegrasikan model ke aplikasi hanya setelah dataset dan evaluasi memenuhi kriteria kelayakan.
+4. **Stage 4 — ML Integration (`CONFIRMED`):** Mengintegrasikan model ke aplikasi; prediksi hanya dilayani setelah dataset dan evaluasi memenuhi kriteria kelayakan (Des 2026: jalur integrasi selesai, belum ada model).
 
 ---
 
@@ -38,7 +38,7 @@
 | :--- | :--- | :--- |
 | Strategi Pengembangan | Staged Development (Stage 1 → 4) | `CONFIRMED` |
 | Fitur Aktif (Stage 2) | Album Comparison & Top Albums This Month | `CONFIRMED` |
-| Prediksi Penjualan 7 Hari & 30 Hari | Ditunda ke Stage 3–4 (tetap tujuan jangka panjang) | `DEFERRED` |
+| Prediksi Penjualan 7 Hari & 30 Hari | Terintegrasi di Stage 4; `UNAVAILABLE` sampai ada model yang lolos *promotion gate* | `CONFIRMED` (integrasi) / model `PENDING` dataset |
 | Ranking Weights | 50% Spotify, 50% YouTube (*Digital Popularity / Engagement Ranking*) | `CONFIRMED` |
 | Ranking Normalization | *Percentile Rank* (detail *ties* & *min cohort size* masih `PENDING`) | `CONFIRMED` / `PENDING` |
 | Missing-Data Policy | *Complete Data Default* (Main Ranking) + Partial Ranking (`PARTIAL SCORE`, tanpa nilai `0`) | `CONFIRMED` |
@@ -67,7 +67,7 @@
 | Stage 1 — Data Foundation | **Selesai** (dengan YouTube `DISABLED`) | 9 entitas + migrasi, adapter MusicBrainz & Spotify (diuji *mock*), pipeline Extract→Validate→Normalize→Resolve→Persist, `ingestion_runs`, scheduler CLI dengan *advisory lock*. |
 | Stage 2 — Core Application | **Selesai secara fungsional, data ranking terbatas** | Album Comparison end-to-end; halaman & API Top Albums This Month. Ranking terblokir oleh keputusan `PENDING` dan ketiadaan data YouTube. |
 | Stage 3 — ML Research | **Berjalan; training `NO-GO`** | Audit ulang dataset (Circle Chart melarang TDM/ML tanpa izin; Hanteo tanpa data publik berlisensi). Pipeline riset `ml/` (gerbang lisensi, fitur anti-leakage, split temporal + embargo, baseline & kandidat, evaluasi, artefak) selesai & diuji; tidak ada model terlatih. |
-| Stage 4 | `DEFERRED` | Tidak ada integrasi ML. |
+| Stage 4 — ML Integration | **Integrasi selesai; prediksi `UNAVAILABLE`** | `GET /models/active`, `POST /predictions/sales`, halaman `/predictions`, loader artefak dengan validasi gate/checksum/versi/skema. Tidak ada model yang dapat dilayani (Phase 3 tanpa artefak). |
 
 ### 6.1 Risiko Baru
 4. **Penghapusan field Spotify (Tinggi):** Spotify Web API Changelog Februari 2026 (`https://developer.spotify.com/documentation/web-api/references/changes/february-2026`) mencantumkan `popularity` (album) serta `followers` dan `popularity` (artist) sebagai **[REMOVED]**; per Desember 2026 belum ada *revert* untuk field tersebut (hanya `external_ids` yang di-*revert* pada Maret 2026). *Mitigasi:* nilai disimpan `NULL`/`UNAVAILABLE`; keputusan sinyal pengganti atau pengajuan akses tingkat bisnis (*Business Tier*) masih `PENDING`.

@@ -130,3 +130,79 @@ export interface HealthResponse {
   integrations: Record<string, string>;
   checked_at: string;
 }
+
+// -- Stage 4: sales prediction (backend/app/schemas/prediction.py) ----------------------------
+export type Horizon = "7d" | "30d";
+
+export interface ModelMetrics {
+  n: number | null;
+  mae: number | null;
+  rmse: number | null;
+  r2: number | null;
+  rmsle: number | null;
+  r2_log: number | null;
+  /** Fraction (0.25 = 25%). */
+  mape: number | null;
+  /** Fraction (0.25 = 25%). */
+  mdape: number | null;
+}
+
+export interface Period {
+  start: string | null;
+  end: string | null;
+}
+
+export interface ModelInfo {
+  horizon: Horizon;
+  status: "AVAILABLE" | "UNAVAILABLE";
+  reason_code: string | null;
+  message: string | null;
+  model_version: string | null;
+  artifact_label: string | null;
+  algorithm: string | null;
+  trained_at: string | null;
+  loaded_at: string | null;
+  target_source: string | null;
+  target_definition: string | null;
+  dataset: { name: string | null; version: string | null; license: string | null } | null;
+  test_period: Period | null;
+  test_metrics: ModelMetrics | null;
+  residual_log_quantiles: Record<string, number> | null;
+}
+
+export interface ModelsStatusResponse {
+  feature_status: "AVAILABLE" | "PARTIAL" | "UNAVAILABLE";
+  models: ModelInfo[];
+  disclaimer: string;
+  limitations: string[];
+  checked_at: string;
+}
+
+export interface HorizonPrediction {
+  horizon: Horizon;
+  status: "OK" | "MODEL_UNAVAILABLE" | "INSUFFICIENT_DATA";
+  target_window: Period | null;
+  estimated_sales: number | null;
+  estimate_range: { lower: number; upper: number; method: string } | null;
+  model_version: string | null;
+  target_source: string | null;
+  reason_code: string | null;
+  message: string | null;
+  missing_inputs: string[];
+  missing_optional_inputs: string[];
+  inputs: Record<string, number | string | null> | null;
+}
+
+export interface SalesPredictionResponse {
+  album: {
+    id: string;
+    title: string;
+    artist: ArtistRef;
+    release_type: string | null;
+    release_date: string | null;
+  };
+  predicted_at: string;
+  results: HorizonPrediction[];
+  disclaimer: string;
+  limitations: string[];
+}

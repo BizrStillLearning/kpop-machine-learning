@@ -10,6 +10,7 @@ export const NAV_ITEMS = [
   { href: "/", label: "Beranda" },
   { href: "/compare", label: "Bandingkan Album" },
   { href: "/rankings", label: "Top Albums Bulan Ini" },
+  { href: "/predictions", label: "Prediksi Penjualan" },
 ] as const;
 
 export function SiteHeader() {

@@ -64,3 +64,17 @@ class ValidationFailedError(AppError):
 
     code = "VALIDATION_ERROR"
     status_code = 422
+
+
+class ModelUnavailableError(AppError):
+    """No servable prediction model for the requested horizon(s) (Stage 4)."""
+
+    code = "MODEL_UNAVAILABLE"
+    status_code = 503
+
+
+class PredictionFailedError(AppError):
+    """A loaded model failed to produce a prediction. The message stays generic."""
+
+    code = "PREDICTION_FAILED"
+    status_code = 500

@@ -33,16 +33,15 @@ NUMERIC_FEATURES = (
 )
 CATEGORICAL_FEATURES = ("album_type", "artist_type")
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+#: Bump whenever feature names, order or construction change; artifacts record it and the
+#: inference loader refuses artifacts built with a different schema.
+FEATURE_SCHEMA_VERSION = 1
 META_COLUMNS = ("album_key", "artist_key", "release_date")
 
 
-def build_features(df: pd.DataFrame, horizon: str) -> pd.DataFrame:
-    """Return one row per album with an observed target for ``horizon``.
-
-    Columns: META_COLUMNS + FEATURES + ``target`` (raw sales count).
-    History is computed from *all* albums (including ones without a target for this horizon),
-    but only rows whose own target is observed are returned for modelling.
-    """
+def _feature_rows(df: pd.DataFrame, horizon: str) -> pd.DataFrame:
+    """One feature row per album in ``df`` (target may be NaN). Shared by training and
+    inference so both use exactly the same feature construction."""
     target_col, days = HORIZONS[horizon]
     window = pd.Timedelta(days=days)
     rows: list[dict[str, object]] = []
@@ -93,7 +92,33 @@ def build_features(df: pd.DataFrame, horizon: str) -> pd.DataFrame:
             )
 
     out = pd.DataFrame(rows, columns=[*META_COLUMNS, *FEATURES, "target"])
-    out = out[out["target"].notna()]
     for col in CATEGORICAL_FEATURES:
         out[col] = out[col].astype(object).where(out[col].notna(), np.nan)
+    return out
+
+
+def build_features(df: pd.DataFrame, horizon: str) -> pd.DataFrame:
+    """Return one row per album with an observed target for ``horizon``.
+
+    Columns: META_COLUMNS + FEATURES + ``target`` (raw sales count).
+    History is computed from *all* albums (including ones without a target for this horizon),
+    but only rows whose own target is observed are returned for modelling.
+    """
+    out = _feature_rows(df, horizon)
+    out = out[out["target"].notna()]
     return out.sort_values(["release_date", "album_key"]).reset_index(drop=True)
+
+
+def build_inference_features(df: pd.DataFrame, horizon: str, album_key: str) -> pd.DataFrame:
+    """Feature row (META_COLUMNS + FEATURES) for one album, for prediction at its T0.
+
+    ``df`` follows the dataset contract and holds the album plus its artist's other albums.
+    The album's own sales (if any) are never used: history only looks strictly before T0, and
+    the ``target`` column is dropped.
+    """
+    if album_key not in set(df["album_key"]):
+        raise KeyError(album_key)
+    artist = df.loc[df["album_key"] == album_key, "artist_key"].iloc[0]
+    rows = _feature_rows(df[df["artist_key"] == artist], horizon)
+    row = rows[rows["album_key"] == album_key]
+    return row[[*META_COLUMNS, *FEATURES]].reset_index(drop=True)

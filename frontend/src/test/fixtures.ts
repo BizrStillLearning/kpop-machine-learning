@@ -4,9 +4,14 @@ import { vi } from "vitest";
 import type {
   AlbumComparisonItem,
   AlbumSummary,
+  Horizon,
+  HorizonPrediction,
+  ModelInfo,
+  ModelsStatusResponse,
   MonthlyRankingResponse,
   Paginated,
   RankingItem,
+  SalesPredictionResponse,
 } from "@/lib/types";
 
 export const ids = {
@@ -158,4 +163,93 @@ export function mockFetch(route: Route) {
   );
   vi.stubGlobal("fetch", fn);
   return fn;
+}
+
+// -- Stage 4 prediction fixtures (SYNTHETIC; shapes only, values are not model results) --------
+export function modelInfo(horizon: Horizon, available: boolean): ModelInfo {
+  const base: ModelInfo = {
+    horizon,
+    status: available ? "AVAILABLE" : "UNAVAILABLE",
+    reason_code: available ? null : "NOT_CONFIGURED",
+    message: available ? null : "No approved model artifact is configured for this horizon.",
+    model_version: null,
+    artifact_label: null,
+    algorithm: null,
+    trained_at: null,
+    loaded_at: null,
+    target_source: null,
+    target_definition: null,
+    dataset: null,
+    test_period: null,
+    test_metrics: null,
+    residual_log_quantiles: null,
+  };
+  if (!available) return base;
+  return {
+    ...base,
+    model_version: `research-test-${horizon}`,
+    artifact_label: "RESEARCH_ONLY",
+    algorithm: "ridge",
+    trained_at: "2026-12-01T00:00:00Z",
+    loaded_at: "2026-12-09T00:00:00Z",
+    target_source: "hanteo",
+    target_definition: "TEST",
+    dataset: { name: "test-fixture", version: "0", license: "SYNTHETIC-TEST-FIXTURE" },
+    test_period: { start: "2025-01-01", end: "2025-06-30" },
+    test_metrics: {
+      n: 40,
+      mae: 1234.4,
+      rmse: 2000,
+      r2: 0.5,
+      rmsle: 0.4321,
+      r2_log: 0.6,
+      mape: 0.3,
+      mdape: 0.25,
+    },
+    residual_log_quantiles: { log_p10: -0.5, log_p50: 0, log_p90: 0.5 },
+  };
+}
+
+export function modelsStatus(available: [boolean, boolean]): ModelsStatusResponse {
+  const n = available.filter(Boolean).length;
+  return {
+    feature_status: n === 2 ? "AVAILABLE" : n === 1 ? "PARTIAL" : "UNAVAILABLE",
+    models: [modelInfo("7d", available[0]), modelInfo("30d", available[1])],
+    disclaimer: "Model estimate ... It is not an actual sales figure.",
+    limitations: ["Limitation A", "Limitation B"],
+    checked_at: "2026-12-09T00:00:00Z",
+  };
+}
+
+export function predictionResponse(
+  album: AlbumSummary,
+  results: Partial<HorizonPrediction>[],
+): SalesPredictionResponse {
+  return {
+    album: {
+      id: album.id,
+      title: album.title,
+      artist: album.artist,
+      release_type: album.release_type,
+      release_date: album.release_date,
+    },
+    predicted_at: "2026-12-09T10:00:00Z",
+    results: results.map((r) => ({
+      horizon: "7d",
+      status: "OK",
+      target_window: { start: "2025-06-01", end: "2025-06-07" },
+      estimated_sales: null,
+      estimate_range: null,
+      model_version: null,
+      target_source: "hanteo",
+      reason_code: null,
+      message: null,
+      missing_inputs: [],
+      missing_optional_inputs: [],
+      inputs: null,
+      ...r,
+    })),
+    disclaimer: "Model estimate ... It is not an actual sales figure.",
+    limitations: ["Limitation A"],
+  };
 }
