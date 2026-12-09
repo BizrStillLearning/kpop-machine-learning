@@ -2,7 +2,7 @@
 
 Dokumen ini menjadi panduan struktur direktori, urutan implementasi bertahap (**Stage 1 → Stage 2**), dan standar pengembangan ketika implementasi disetujui.
 
-> **Status:** Stage 1 dan Stage 2 telah disetujui dan diimplementasikan (Desember 2026). Struktur & perintah aktual ada di §4–§6; §1–§2 dipertahankan sebagai rencana awal.
+> **Status:** Stage 1–2 diimplementasikan, Stage 3 (pipeline riset `ml/`) dan Stage 4 (integrasi prediksi, §8) selesai secara kode (Desember 2026). Struktur & perintah aktual ada di §4–§8; §1–§2 dipertahankan sebagai rencana awal.
 
 ---
 
@@ -88,15 +88,16 @@ kpop-machine-learning/
 │   │   ├── schemas/              # api.py + external/{musicbrainz,spotify,youtube}.py
 │   │   ├── integrations/         # http.py (retry), musicbrainz.py, spotify.py, youtube.py (DISABLED)
 │   │   ├── ingestion/            # normalize, resolution, runs, *_pipeline, retention
-│   │   ├── services/             # catalog, ranking_engine, ranking
+│   │   ├── ml/registry.py        # Stage 4: muat & cache artefak model per horizon
+│   │   ├── services/             # catalog, ranking_engine, ranking, prediction (Stage 4)
 │   │   ├── jobs/runner.py        # registry + gating + advisory lock
-│   │   └── api/v1/               # health, albums (+compare), rankings
+│   │   └── api/v1/               # health, albums (+compare), rankings, predictions (Stage 4)
 │   └── tests/{unit,integration}/
 └── frontend/
     └── src/
-        ├── app/                  # /, /compare, /rankings, not-found, error
-        ├── components/           # ui.tsx, site-header, system-status, compare/*, rankings/*
-        ├── lib/                  # api.ts, types.ts, compare-selection.ts, format.ts, use-api.ts
+        ├── app/                  # /, /compare, /rankings, /predictions, not-found, error
+        ├── components/           # ui.tsx, site-header, system-status, compare/*, rankings/*, prediction/*
+        ├── lib/                  # api.ts, types.ts, compare-selection.ts, format.ts, prediction.ts, use-api.ts
         └── test/                 # setup + fixtures sintetis
 ```
 
@@ -112,6 +113,7 @@ docker compose -f infra/docker-compose.yml up -d      # PostgreSQL di localhost:
 # 2) Backend
 cd backend
 python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # Linux/macOS: .venv/bin/...
+.venv/Scripts/pip install -e ../ml                              # runtime prediksi (Stage 4; opsional)
 .venv/Scripts/alembic upgrade head
 .venv/Scripts/uvicorn app.main:app --reload --port 8000           # OpenAPI: http://localhost:8000/docs
 
@@ -168,4 +170,27 @@ python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
 .venv/Scripts/kpop-ml validate|profile|train --data data/<file>.csv --manifest data/<file>.manifest.json
 ```
 
-`ml/` memakai virtualenv sendiri dan tidak diimpor oleh backend/frontend. Semua perintah yang membaca data melewati gerbang lisensi (MODEL_TRAINING §6).
+`ml/` memakai virtualenv sendiri untuk riset. Sejak Stage 4 backend mengimpor **hanya** `kpop_ml.inference` (dan modul fitur/target yang dipakainya) secara *lazy*; frontend tidak pernah mengimpor `ml/`. Semua perintah yang membaca data melewati gerbang lisensi (MODEL_TRAINING §6).
+
+## 8. Stage 4 — ML Integration
+
+**Menjalankan inferensi lokal**
+```bash
+cd backend
+.venv/Scripts/pip install -e ../ml          # kpop_ml 0.4.0 + scikit-learn (versi harus sama dengan saat training)
+# Saat model yang lolos gate tersedia (hasil `kpop-ml train`), set di .env:
+#   ML_MODEL_7D_PATH=../ml/artifacts/sales_7d/<run_id>
+#   ML_MODEL_30D_PATH=../ml/artifacts/sales_30d/<run_id>
+.venv/Scripts/uvicorn app.main:app --port 8000
+curl http://localhost:8000/api/v1/models/active
+curl -X POST http://localhost:8000/api/v1/predictions/sales \
+     -H "Content-Type: application/json" -d '{"album_id": "<uuid>"}'
+```
+Tanpa `ML_MODEL_*` (kondisi saat ini) status `UNAVAILABLE` dan `POST` menghasilkan `503 MODEL_UNAVAILABLE`; halaman `/predictions` menampilkan state "Prediksi penjualan belum tersedia".
+
+**Testing**
+- `ml/tests/test_inference.py`: kesetaraan fitur training vs inferensi, penolakan artefak (gate, checksum, versi, skema, horizon, metadata, file hilang), data wajib/opsional, riwayat penjualan lintas sumber & jendela kalender.
+- `backend/tests/unit/test_model_registry.py` (tanpa DB) dan `backend/tests/integration/test_predictions.py` (DB): status model, 422/404/503/500, prediksi 7d & 30d, `INSUFFICIENT_DATA`, tidak ada penulisan DB. Test ini melatih model **sintetis** sementara (`tests/ml_fixtures.py`); jika `kpop_ml` tidak terpasang, test tersebut di-*skip*.
+- `frontend/src/components/prediction/prediction-view.test.tsx`: pemilihan album, payload API, hasil, state loading/empty/error/unavailable, grid responsif.
+
+**Troubleshooting:** lihat [DEPLOYMENT.md](DEPLOYMENT.md) §4.1 untuk arti setiap `reason_code`. Setelah mengganti artefak, restart backend (model di-*cache* per proses).

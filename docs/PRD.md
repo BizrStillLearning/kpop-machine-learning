@@ -58,9 +58,9 @@ Memungkinkan pengguna membandingkan **2 hingga 4 album** secara berdampingan mel
 
 ---
 
-## 3. Fitur Ditunda: Album Sales Prediction (`DEFERRED` — Stage 3 & 4)
+## 3. Album Sales Prediction (Stage 3 & 4)
 
-> **Status:** `DEFERRED`. Fitur ini **tidak diimplementasikan** pada Stage 1–2. Tetap menjadi tujuan jangka panjang dan hanya akan diintegrasikan pada Stage 4 apabila dataset legal, EDA, dan evaluasi model memenuhi kriteria kelayakan.
+> **Status (Des 2026):** Integrasi Stage 4 selesai (endpoint + halaman `/predictions`), tetapi prediksi **`UNAVAILABLE`**: belum ada model yang lolos *promotion gate* karena dataset legal belum tersedia. Fitur menjadi aktif hanya bila dataset legal, EDA, dan evaluasi model memenuhi kriteria kelayakan dan pemilik proyek mengonfigurasi artefaknya.
 
 - **Horizon 7 Hari (`DEFERRED`):** Prediksi akumulasi penjualan fisik 7 hari pertama pascarilis ($T_0$ s.d. $T_0+6$).
 - **Horizon 30 Hari (`DEFERRED`):** Prediksi akumulasi penjualan fisik 30 hari pertama pascarilis ($T_0$ s.d. $T_0+29$). Penjualan bulan kalender tidak boleh dianggap sebagai penjualan 30 hari pertama pascarilis.
@@ -93,3 +93,5 @@ Memungkinkan pengguna membandingkan **2 hingga 4 album** secara berdampingan mel
 **Risiko produk baru (`PENDING` keputusan pemilik):** Spotify menghapus `album.popularity` dan `artist.followers` dari Web API (changelog Feb 2026). Jika tidak tersedia untuk aplikasi proyek, sinyal Spotify juga kosong sehingga Partial Ranking pun tidak dapat terisi.
 
 **Stage 3 (Des 2026):** Fitur *Album Sales Prediction* tetap tidak tersedia bagi pengguna. Riset ML dimulai, tetapi dataset penjualan fisik berlisensi tidak ditemukan (`NO-GO`); hanya pipeline riset offline yang dibangun. Tidak ada perubahan pada fitur Stage 2.
+
+**Stage 4 (Des 2026):** Halaman `/predictions` memungkinkan pengguna memilih album, melihat informasi album (tanggal rilis/T0, tipe, jumlah track), melihat status & kualitas model per horizon, dan meminta prediksi 7 & 30 hari. Setiap hasil menampilkan estimasi, rentang p10–p90, versi model, waktu prediksi, dan disclaimer "estimasi model, bukan angka penjualan aktual". State loading, empty, error, model unavailable, dan data tidak cukup ditangani eksplisit. Karena tidak ada model, pengguna saat ini melihat state "Prediksi penjualan belum tersedia"; tidak ada angka contoh yang ditampilkan.

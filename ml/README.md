@@ -45,3 +45,21 @@ Artifacts go to `ml/artifacts/sales_<7d|30d>/<run_id>/` (`model.joblib` + `metad
 ignored by Git, and are always labelled `RESEARCH_ONLY`. Tests use a clearly labelled
 **synthetic fixture** (`tests/synthetic.py`) only to verify pipeline mechanics — its numbers are
 not research results. Methodology: `docs/MODEL_TRAINING.md` §6.
+
+## Stage 4 — inference (`kpop_ml.inference`)
+
+The backend API imports this module (install with `pip install -e ../ml` in the backend venv):
+
+- `load_artifact(run_dir, horizon)` loads `model.joblib` and refuses artifacts that are not
+  `TRAINED`, are for another horizon, did not pass the promotion gate, were built with a
+  different feature schema (`FEATURE_SCHEMA_VERSION`) or scikit-learn version, or whose SHA-256
+  differs from `metadata.json`. Joblib files are pickles: only load trusted artifacts.
+- `prepare_features(albums, observations, album_key=..., horizon=..., target_source=...)` builds
+  the prediction row with the same code as training (`features.build_inference_features`), using
+  only earlier albums and release-aligned sales of the model's source; the album's own sales are
+  never used. Missing required inputs raise `InferenceInputError` (never filled in).
+- `predict(loaded, prepared)` returns the estimate and the p10–p90 range from validation residuals.
+
+`MUSICBRAINZ_RELEASE_TYPE_TO_ALBUM_TYPE` / `MUSICBRAINZ_ARTIST_TYPE_TO_ARTIST_TYPE` define how
+catalogue types map to the dataset contract; a dataset exported from the app database must use
+the same mapping. See `docs/MODEL_DOCUMENTATION.md` §8.

@@ -1,6 +1,7 @@
 """ORM models for the nine active Stage 1–2 entities (see docs/DATABASE_SCHEMA.md).
 
-`model_versions` and `predictions` are DEFERRED (Stage 4) and intentionally absent.
+`model_versions` and `predictions` are intentionally absent: Stage 4 reads the model version from
+the artifact's metadata.json and does not store predictions (docs/DATABASE_SCHEMA.md §3).
 Every CHECK/UNIQUE/INDEX here is mirrored in alembic/versions/0001_initial_schema.py.
 """
 

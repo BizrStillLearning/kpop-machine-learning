@@ -2,7 +2,7 @@
 
 Dokumen ini merancang kontrak REST API untuk backend **FastAPI** (`RECOMMENDED`). Seluruh endpoint menggunakan prefix `/api/v1` dan format JSON.
 
-> **Status:** Rancangan kontrak API (`RECOMMENDED` untuk detail skema JSON; method & path utama Stage 2 `CONFIRMED`). Endpoint prediksi ML berstatus **`DEFERRED` (Stage 4)**.
+> **Status:** Rancangan kontrak API (`RECOMMENDED` untuk detail skema JSON; method & path utama Stage 2 `CONFIRMED`). Endpoint prediksi ML **diimplementasikan pada Stage 4** (§6); prediksi hanya dilayani bila ada model yang lolos *promotion gate* dan dikonfigurasi — per Desember 2026 belum ada, sehingga statusnya `UNAVAILABLE`.
 
 ---
 
@@ -72,10 +72,10 @@ Dokumen ini merancang kontrak REST API untuk backend **FastAPI** (`RECOMMENDED`)
 
 ---
 
-## 3. Endpoint Ditunda — Stage 4 (`DEFERRED`)
+## 3. Endpoint Stage 4 — ML Integration
 
-- **`GET /api/v1/models/active`** (`DEFERRED`)
-- **`POST /api/v1/predictions/sales`** (`DEFERRED`)
+- **`GET /api/v1/models/active`** — diimplementasikan (detail §6.1).
+- **`POST /api/v1/predictions/sales`** — diimplementasikan (detail §6.2).
 
 ---
 
@@ -98,10 +98,10 @@ Seluruh endpoint aktif di bawah ini **sudah diimplementasikan dan diuji** (`back
 | `GET /api/v1/albums/{id}` | Selesai | Detail + `songs`, `album_videos`, `source_ids`, `spotify_metrics`, `youtube_metrics`. |
 | `POST /api/v1/albums/compare` | Selesai | Body `extra="forbid"`; urutan respons = urutan request; tanpa `songs`. |
 | `GET /api/v1/rankings/monthly` | Selesai (data bergantung ketersediaan) | Lihat §5.3. |
-| `/models/active`, `/predictions/sales` | **Tidak dibuat** | `DEFERRED` |
+| `/models/active`, `/predictions/sales` | Selesai (Stage 4); fitur `UNAVAILABLE` tanpa model | Lihat §6. |
 
 ### 5.1 Format error (semua endpoint)
-`{"error": {"code", "message", "details"}}` dengan kode: `VALIDATION_ERROR` (422; `details` = daftar `{loc, message, type}`), `NOT_FOUND` (404), `RATE_LIMITED` (429), `INTERNAL_ERROR` (500; pesan generik, tanpa detail internal). Setiap respons membawa header `X-Request-ID`.
+`{"error": {"code", "message", "details"}}` dengan kode: `VALIDATION_ERROR` (422; `details` = daftar `{loc, message, type}`), `NOT_FOUND` (404), `RATE_LIMITED` (429), `INTERNAL_ERROR` (500; pesan generik, tanpa detail internal), serta Stage 4: `MODEL_UNAVAILABLE` (503) dan `PREDICTION_FAILED` (500, pesan generik). Setiap respons membawa header `X-Request-ID`.
 
 ### 5.2 Detail yang sebelumnya `PENDING` — diputuskan secara teknis (`RECOMMENDED`)
 - **Album tidak ditemukan pada compare:** `404` dengan `details.missing_album_ids` berisi **semua** ID yang tidak ada.
@@ -112,3 +112,33 @@ Seluruh endpoint aktif di bawah ini **sudah diimplementasikan dan diuji** (`back
 - Tanpa `status`, run `finalized` diprioritaskan di atas `mtd` untuk bulan yang sama.
 - `partial_ranking` hanya dikirim bila `include_partial=true` (selain itu `null`); paginasi `page`/`limit` berlaku untuk daftar yang diminta.
 - Setiap item: `rank_position`, `score_type`, `composite_score`, `spotify_percentile`, `youtube_percentile`, `effective_weights`, `available_sources`, `album` (ringkasan).
+
+---
+
+## 6. Implementasi Stage 4 — Prediksi Penjualan (`backend/app/api/v1/predictions.py`)
+
+Endpoint Stage 2 **tidak diubah**. Model dimuat sekali per proses (lazy, *thread-safe*) dari direktori artefak yang dikonfigurasi (`ML_MODEL_7D_PATH`, `ML_MODEL_30D_PATH`); prediksi dihitung *on demand* dan **tidak disimpan** (tidak ada tabel `predictions`).
+
+### 6.1 `GET /api/v1/models/active`
+Selalu `200`. Body:
+- `feature_status`: `AVAILABLE` (kedua horizon) | `PARTIAL` (satu horizon) | `UNAVAILABLE`.
+- `models[]` per horizon (`7d`, `30d`): `status` (`AVAILABLE`/`UNAVAILABLE`), `reason_code`, `message`, `model_version`, `artifact_label` (`RESEARCH_ONLY`), `algorithm`, `trained_at`, `loaded_at`, `target_source`, `target_definition`, `dataset {name, version, license}`, `test_period {start, end}`, `test_metrics {n, mae, rmse, r2, rmsle, r2_log, mape, mdape}` (MAPE/MdAPE berupa fraksi), `residual_log_quantiles`.
+- `disclaimer`, `limitations[]`, `checked_at`.
+
+`reason_code` saat `UNAVAILABLE`: `NOT_CONFIGURED`, `ML_RUNTIME_MISSING`, `ARTIFACT_NOT_FOUND`, `METADATA_INVALID`, `NOT_TRAINED`, `HORIZON_MISMATCH`, `FEATURE_SCHEMA_MISMATCH`, `PROMOTION_GATE_NOT_PASSED`, `LIBRARY_VERSION_MISMATCH`, `CHECKSUM_MISMATCH`, `LOAD_FAILED`. Pesan tidak pernah memuat path file.
+
+### 6.2 `POST /api/v1/predictions/sales`
+- **Request** (`extra="forbid"`): `{"album_id": "<uuid>", "horizons": ["7d", "30d"]}`; `horizons` opsional (default keduanya), minimal 1, tanpa duplikat, nilai hanya `7d`/`30d`.
+- **Urutan penanganan & status HTTP:**
+
+| Kondisi | HTTP | `error.code` / status hasil |
+| :--- | :--- | :--- |
+| Body tidak valid (UUID salah, horizon tidak dikenal/duplikat, field asing) | 422 | `VALIDATION_ERROR` |
+| Album tidak ada | 404 | `NOT_FOUND` |
+| Tidak ada model untuk **semua** horizon yang diminta | 503 | `MODEL_UNAVAILABLE` (`details.models[]` berisi `reason_code` per horizon) |
+| Model gagal menghasilkan angka | 500 | `PREDICTION_FAILED` (pesan generik; detail hanya di log) |
+| Selain itu | 200 | per horizon: `OK`, `MODEL_UNAVAILABLE`, atau `INSUFFICIENT_DATA` |
+
+- **Response 200:** `album {id, title, artist, release_type, release_date}`, `predicted_at` (UTC), `results[]`, `disclaimer`, `limitations[]`. Setiap hasil: `horizon`, `status`, `target_window {start, end}` (= $[T_0, T_0+h-1]$), `estimated_sales` (bilangan bulat, `null` bila bukan `OK`), `estimate_range {lower, upper, method}` (p10–p90 residual log validasi), `model_version`, `target_source`, `reason_code`, `message`, `missing_inputs[]`, `missing_optional_inputs[]`, `inputs` (nilai fitur yang diterima model; `null` = tidak diketahui).
+- **`INSUFFICIENT_DATA`** (data tidak pernah dikarang): `RELEASE_DATE_MISSING`, `ALBUM_TYPE_MISSING`, `SALES_HISTORY_MISSING` (artis punya rilis sebelumnya tetapi tidak ada `sales_observations` dari sumber target model untuk rilis-rilis tersebut), `SALES_HISTORY_CONFLICT`.
+- **Input opsional** yang kosong (`track_count`, `artist_type`, `artist_debut_date`) tidak menghentikan prediksi — pipeline mengimputasinya persis seperti saat training — tetapi dilaporkan di `missing_optional_inputs`.

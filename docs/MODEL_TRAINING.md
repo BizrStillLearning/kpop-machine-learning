@@ -73,7 +73,7 @@ Setiap model yang lolos evaluasi disimpan sebagai paket artefak berversi (misal 
   - `training_date_utc`, `dataset_hash_sha256`, `artifact_hash_sha256`.
   - `feature_list`, `library_versions` (`python`, `scikit-learn`, `pandas`, `joblib`).
   - `metrics` (MAE, RMSE, RMSLE, $R^2$ pada Validation dan Test set).
-- **Sinkronisasi Database:** Metadata versi dicatat ke tabel `model_versions` di PostgreSQL agar API selalu mengetahui versi aktif (*active model*) yang aman dimuat.
+- **Sinkronisasi Database:** ~~Metadata versi dicatat ke tabel `model_versions`~~ — **Stage 4 (Des 2026):** tidak diimplementasikan. Model aktif ditentukan operator lewat `ML_MODEL_7D_PATH`/`ML_MODEL_30D_PATH`, dan versi dibaca dari `metadata.json` yang divalidasi loader (MODEL_DOCUMENTATION §8.3). Tabel baru belum dibutuhkan karena hanya ada satu model aktif per horizon dan prediksi tidak disimpan.
 
 ---
 
@@ -103,4 +103,4 @@ Setiap model yang lolos evaluasi disimpan sebagai paket artefak berversi (misal 
 - Reproduksi: dataset + manifest yang sama, config yang sama, seed tetap (`42`) → metrik identik (diuji). Versi pustaka terpasang: Python 3.13, scikit-learn 1.9.1, pandas 3.1.2, numpy 2.5.5, joblib 1.6.0.
 - Perintah: lihat `ml/README.md` dan [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) §7.
 
-> **Catatan:** Tidak ada tabel `model_versions`, endpoint, atau integrasi aplikasi (Stage 4).
+> **Catatan (Stage 4):** artefak kini mencatat `feature_schema_version` (sejak `kpop_ml` 0.4.0) agar loader dapat menolak artefak dengan skema fitur berbeda. Integrasi aplikasi: MODEL_DOCUMENTATION §8. Tidak ada tabel `model_versions`. Belum ada artefak yang dihasilkan.

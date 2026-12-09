@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kpop-ml"
-version = "0.3.0"
-description = "Stage 3 ML research pipeline for K-pop album sales prediction (offline, research only)"
+version = "0.4.0"
+description = "K-pop album sales prediction: offline research pipeline (Stage 3) + inference helpers (Stage 4)"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.2",

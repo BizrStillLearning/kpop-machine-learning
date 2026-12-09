@@ -65,6 +65,13 @@ class Settings(BaseSettings):
     ranking_min_cohort_size: int | None = Field(default=None, ge=1)
     ranking_spotify_signal: Literal["", "latest", "period_average"] = ""
 
+    # Stage 4 ML integration. Each value is one Phase 3 run directory (model.joblib +
+    # metadata.json). Empty = no model is served for that horizon (status UNAVAILABLE).
+    # Setting a path is the operator's explicit activation step; artifacts are only loaded if
+    # they also pass the checks in kpop_ml.inference.load_artifact.
+    ml_model_7d_path: str = ""
+    ml_model_30d_path: str = ""
+
     @field_validator("musicbrainz_min_interval_seconds")
     @classmethod
     def _respect_musicbrainz_rate_limit(cls, value: float) -> float:
@@ -95,6 +102,10 @@ class Settings(BaseSettings):
     @property
     def release_types(self) -> list[str]:
         return [t.lower() for t in _split_csv(self.musicbrainz_release_types)]
+
+    @property
+    def ml_model_paths(self) -> dict[str, str]:
+        return {"7d": self.ml_model_7d_path.strip(), "30d": self.ml_model_30d_path.strip()}
 
     @property
     def spotify_configured(self) -> bool:

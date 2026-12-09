@@ -2,7 +2,7 @@
 
 Dokumen ini menguraikan arsitektur *deployment* untuk skala awal ~100 pengguna (`CONFIRMED`) serta pemilihan provider konkret yang masih berstatus **`PENDING`**.
 
-> **Catatan Tahapan:** Pada **Stage 1–2**, sistem hanya men-deploy **Frontend (Next.js)**, **Backend API + Ingestion Jobs (FastAPI/Python)**, dan **PostgreSQL**. Penyimpanan serta *serving* artefak model ML (`.joblib`) berstatus **`DEFERRED` hingga Stage 4**.
+> **Catatan Tahapan:** Pada **Stage 1–2**, sistem hanya men-deploy **Frontend (Next.js)**, **Backend API + Ingestion Jobs (FastAPI/Python)**, dan **PostgreSQL**. Stage 4 menambahkan *serving* artefak model ML (`.joblib`) di proses backend yang sama (§4); penyimpanan artefak jangka panjang masih `PENDING`.
 
 ---
 
@@ -54,6 +54,7 @@ Provider konkret **belum dikunci** sebelum evaluasi biaya, batas penggunaan (*fr
 | `WATCHLIST_PATH` | tidak | File MBID artis yang dipantau |
 | `RATE_LIMIT_PER_MINUTE` | tidak | Default `120`; limiter per proses (multi-instance butuh solusi terpusat) |
 | `RANKING_TIE_METHOD`, `RANKING_MIN_COHORT_SIZE`, `RANKING_SPOTIFY_SIGNAL` | tidak | **`PENDING`** — job ranking terblokir sampai diisi pemilik proyek |
+| `ML_MODEL_7D_PATH`, `ML_MODEL_30D_PATH` | tidak | Direktori run artefak Phase 3 (`.../sales_7d/<run_id>`) per horizon. Kosong = prediksi horizon itu `UNAVAILABLE`. Isi **hanya** untuk model yang lolos *promotion gate* dan disetujui pemilik proyek (Stage 4, §4) |
 
 ### 3.2 Environment variables — frontend
 | Variabel | Keterangan |
@@ -69,3 +70,28 @@ kpop jobs run spotify_snapshot  # harian
 kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
 ```
 Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`. **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**
+
+---
+
+## 4. Stage 4 — Serving Model ML
+
+> Belum ada model yang lolos evaluasi, sehingga deployment saat ini berjalan dengan fitur prediksi `UNAVAILABLE` (tanpa variabel `ML_MODEL_*`). Bagian ini menjelaskan langkah aktivasi saat artefak sah tersedia.
+
+1. **Runtime:** pasang paket ML ke environment backend: `pip install -e ../ml` (atau `pip install ./ml` di image). Versi scikit-learn di server **harus sama persis** dengan versi saat training (dicatat di `metadata.json`), jika tidak model ditolak (`LIBRARY_VERSION_MISMATCH`).
+2. **Artefak:** salin direktori run (`model.joblib` + `metadata.json`) ke lokasi read-only yang hanya dapat ditulis operator. Artefak **tidak** di-commit ke Git; media penyimpanan (volume PaaS, object storage, registry) masih `PENDING`.
+3. **Aktivasi:** set `ML_MODEL_7D_PATH` / `ML_MODEL_30D_PATH`, lalu restart backend (model di-*cache* per proses).
+4. **Verifikasi:** `GET /api/v1/models/active` harus menunjukkan `status: AVAILABLE` beserta `model_version`; jika tidak, `reason_code` menjelaskan penyebabnya.
+5. **Keamanan:** file joblib adalah pickle — jangan memuat artefak dari sumber tak tepercaya. Checksum SHA-256 hanya mendeteksi korupsi/pertukaran file.
+6. **Sumber daya:** scikit-learn + pandas menambah ukuran image dan memori proses (perlu diukur terhadap batas *free tier* PaaS — `PENDING`).
+
+### 4.1 Troubleshooting
+| `reason_code` | Penyebab & tindakan |
+| :--- | :--- |
+| `NOT_CONFIGURED` | Variabel `ML_MODEL_<H>_PATH` kosong (kondisi saat ini). |
+| `ML_RUNTIME_MISSING` | `kpop_ml`/scikit-learn belum dipasang di environment backend. |
+| `ARTIFACT_NOT_FOUND` | Path salah atau `model.joblib`/`metadata.json` tidak ada. |
+| `METADATA_INVALID`, `NOT_TRAINED`, `HORIZON_MISMATCH` | Direktori bukan run `TRAINED` untuk horizon tersebut. |
+| `FEATURE_SCHEMA_MISMATCH` | Artefak dibuat dengan skema fitur lain — latih ulang dengan `kpop_ml` yang sama. |
+| `PROMOTION_GATE_NOT_PASSED` | Model tidak mengalahkan kedua baseline; tidak boleh dilayani. |
+| `LIBRARY_VERSION_MISMATCH` | Samakan versi scikit-learn dengan metadata. |
+| `CHECKSUM_MISMATCH`, `LOAD_FAILED` | File rusak/berubah setelah training — salin ulang artefak asli. |

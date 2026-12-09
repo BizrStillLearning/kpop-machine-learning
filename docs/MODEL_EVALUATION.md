@@ -1,6 +1,6 @@
 # Model Evaluation — K-pop Machine Learning
 
-> **Status (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)**. Kerangka evaluasi ini berlaku saat tahap *ML Research* (Stage 3) dan menjadi syarat *promotion gate* sebelum *ML Integration* (Stage 4).
+> **Status (`CONFIRMED`):** Kerangka evaluasi ini berlaku saat tahap *ML Research* (Stage 3) dan menjadi syarat *promotion gate* sebelum *ML Integration* (Stage 4). **Per Desember 2026 belum ada hasil evaluasi** (dataset `NO-GO`); gate diterapkan oleh loader Stage 4 (§7).
 
 Dokumen ini menetapkan kerangka evaluasi objektif untuk model prediksi penjualan album fisik 7 hari dan 30 hari, termasuk metrik, analisis error, dan kriteria kelayakan sebelum model boleh disajikan di aplikasi.
 
@@ -68,3 +68,13 @@ Kerangka yang sudah diimplementasikan (`kpop_ml.evaluation`, `kpop_ml.experiment
   - `feature_cutoff_enforced` (dijamin oleh konstruksi fitur + test).
   - `residual_quantiles_validation` (p10/p50/p90 residual log) sebagai dasar interval ketidakpastian.
   - `eligible_for_phase4_review` — **hanya** kelayakan untuk ditinjau di Stage 4, bukan status siap produksi. Semua artefak berlabel `RESEARCH_ONLY`.
+
+---
+
+## 7. Penegakan di Stage 4 (Desember 2026)
+
+- **Hasil evaluasi yang tersedia: tidak ada.** Tidak ada model 7d maupun 30d yang dievaluasi pada data nyata; aplikasi tidak menampilkan metrik apa pun selain yang tercatat di `metadata.json` artefak yang dimuat.
+- Loader (`kpop_ml.inference.load_artifact`) **menolak** artefak dengan `eligible_for_phase4_review != true`, sehingga kriteria §4.2 ditegakkan otomatis. Kriteria §4.1 (`feature_cutoff_enforced`), §4.3 (versi library, hash artefak, versi skema fitur), dan §4.4 (residual quantile → rentang estimasi) juga diperiksa/dipakai saat *serving*.
+- Persetujuan akhir tetap manusiawi: model hanya dilayani bila operator mengisi `ML_MODEL_<H>_PATH`. Lolos gate ≠ siap produksi; label `RESEARCH_ONLY` dipertahankan dan ditampilkan di UI.
+- Informasi kualitas yang ditampilkan ke pengguna (`GET /api/v1/models/active`): metrik test model terpilih (MdAPE, RMSLE, MAE, jumlah album test), periode test, dataset & lisensi, dan rentang p10–p90 per prediksi.
+- Pengujian jalur *serving* memakai artefak **sintetis** yang dibuat di dalam test (`ml/tests/test_inference.py`, `backend/tests/ml_fixtures.py`); gate artefak sintetis dipaksa `true` hanya di test agar jalur sukses bisa diuji. Angka dari artefak tersebut tidak pernah dilaporkan.
