@@ -70,3 +70,24 @@ flowchart LR
 
 ## 5. Stage 3 & 4 — ML Research & Integration (`DEFERRED`)
 Pipeline ML offline, *Joblib artifacts*, `model_versions`, dan `predictions` ditunda hingga Stage 3 membuktikan kelayakan dataset dan model.
+
+---
+
+## 6. Implementasi Aktual (Stage 1–2)
+
+```mermaid
+flowchart LR
+    CRON["Cron (provider PENDING)\n`kpop jobs run <job>`"] --> JOBS["Job runner\n(enabled list + pg advisory lock)"]
+    JOBS --> MBP["MusicBrainz pipeline"] & SPP["Spotify snapshot"] & RK["Monthly ranking\n(BLOCKED: PENDING decisions)"]
+    JOBS -. BLOCKED .-> YT["YouTube snapshot/retention\n(compliance PENDING)"]
+    MBP & SPP --> DB[("PostgreSQL 16")]
+    RK --> DB
+    DB --> API["FastAPI /api/v1"] --> FE["Next.js: / · /compare · /rankings"]
+```
+
+- **Modul backend:** `core/` (config, logging teks/JSON, error domain, rate limiter), `db/` (model 9 entitas, session), `schemas/` (kontrak API + validasi payload eksternal), `integrations/` (MusicBrainz, Spotify, YouTube terisolasi + helper *retry*), `ingestion/` (normalisasi, *entity resolution*, pelacak `ingestion_runs`, pipeline, retensi), `services/` (katalog, ranking engine murni, persistensi ranking), `jobs/` (registry & runner), `api/v1/`, `cli.py`.
+- **Partial failure:** tiap *release group*/album diproses dalam transaksi sendiri; run berstatus `partial` bila sebagian gagal, `failed` bila tidak ada yang berhasil. Status run ditulis di transaksi terpisah sehingga tetap tercatat walau data di-*rollback*. `finished_at` memakai jam database.
+- **Idempotensi:** *entity resolution* berbasis ID eksternal (tanpa *fuzzy name matching*), upsert snapshot harian, `is_latest` pada `ranking_runs` digantikan saat dihitung ulang.
+- **Ranking engine** (`services/ranking_engine.py`): persentil dihitung per sumber atas seluruh album yang memiliki data valid sumber tersebut pada periode itu (`RECOMMENDED`); `COMPLETE` = 0,5·Spotify + 0,5·YouTube; `PARTIAL_SCORE` = 100% sumber yang tersedia; album tanpa data dikeluarkan; posisi memakai *standard competition ranking* per kelompok. Parameter `PENDING` wajib dari konfigurasi.
+- **Sinyal YouTube:** Δ views = snapshot terakhir − snapshot pertama video `is_primary` aktif dalam bulan (min. 2 tanggal berbeda; delta negatif dianggap tidak tersedia). Hanya dibaca jika compliance disetujui.
+- **Frontend:** client components memanggil API langsung (`NEXT_PUBLIC_API_BASE_URL`); tidak ada cache sisi klien selain data sebelumnya yang dipertahankan selama request baru berjalan.

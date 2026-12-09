@@ -53,3 +53,7 @@ Sebuah `model_version` hanya dapat dipromosikan ke status `active` di produksi j
 ## 5. Penolakan Klaim Prematur & Status Audit Data (`CONFIRMED`)
 
 Sesuai prinsip penelitian proyek ini, **tidak ada target akurasi arbitrer (misal "harus R² > 0.90") yang ditetapkan sebelum EDA**. Berdasarkan hasil audit kelayakan data, baik target 7 hari maupun 30 hari saat ini berstatus **`NO-GO`** hingga tersedia dataset *ground truth* yang terverifikasi secara hukum dan metodologis (tidak mencampur Hanteo vs Circle dan tidak menyamakan penjualan bulan kalender dengan penjualan 30 hari pertama).
+
+---
+
+> **Catatan Status Implementasi (Desember 2026):** Stage 1–2 telah diimplementasikan tanpa komponen ML apa pun — tidak ada training, artefak `.joblib`, tabel `model_versions`/`predictions`, maupun endpoint prediksi. Dokumen ini tidak berubah dan tetap `DEFERRED` (Stage 3–4).

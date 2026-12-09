@@ -26,6 +26,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
+        env_ignore_empty=True,  # `KEY=` in .env means "unset" (use the default)
     )
 
     app_env: Literal["local", "test", "production"] = "local"
@@ -53,6 +54,16 @@ class Settings(BaseSettings):
     http_max_retries: int = Field(default=3, ge=0, le=10)
 
     scheduler_enabled_jobs: str = ""
+    watchlist_path: str = str(_BACKEND_DIR.parent / "config" / "watchlist.txt")
+
+    # Public API protection (RECOMMENDED 60–120 req/min per IP). 0 disables the limiter.
+    rate_limit_per_minute: int = Field(default=120, ge=0)
+
+    # Ranking methodology details that are PENDING owner decisions. No defaults on purpose:
+    # the ranking job refuses to run until all three are set explicitly.
+    ranking_tie_method: Literal["", "average", "min", "max"] = ""
+    ranking_min_cohort_size: int | None = Field(default=None, ge=1)
+    ranking_spotify_signal: Literal["", "latest", "period_average"] = ""
 
     @field_validator("musicbrainz_min_interval_seconds")
     @classmethod

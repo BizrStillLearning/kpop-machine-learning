@@ -31,3 +31,41 @@ Provider konkret **belum dikunci** sebelum evaluasi biaya, batas penggunaan (*fr
 ### 2.2 Implementasi Scheduler Cron (`PENDING`)
 - **Pilihan:** **GitHub Actions** (terjadwal via `cron` workflow) vs **PaaS Cron** (bawaan platform backend).
 - **Rekomendasi Sementara (`RECOMMENDED`):** **GitHub Actions** untuk fleksibilitas tanpa biaya tambahan, dengan catatan memantau *schedule drift* dan akses jaringan ke database terkelola.
+
+---
+
+## 3. Prasyarat Deployment (Implementasi Aktual)
+
+> Belum ada deployment yang dilakukan. Provider konkret tetap `PENDING`.
+
+### 3.1 Environment variables — backend
+| Variabel | Wajib | Keterangan |
+| :--- | :--- | :--- |
+| `APP_ENV` | ya | `local` / `test` / `production` |
+| `DATABASE_URL` | ya | `postgresql+psycopg://...` (aktifkan SSL di provider terkelola, mis. `?sslmode=require`) |
+| `ALLOWED_ORIGINS` | ya | Domain frontend (koma-separasi) |
+| `LOG_LEVEL`, `LOG_FORMAT` | tidak | `json` direkomendasikan di produksi |
+| `MUSICBRAINZ_USER_AGENT` | untuk ingestion MB | Format `App/versi ( kontak )` |
+| `MUSICBRAINZ_MIN_INTERVAL_SECONDS`, `MUSICBRAINZ_RELEASE_TYPES` | tidak | Default `1.0` (minimum) & `album,ep` |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | untuk ingestion Spotify | *Secret* |
+| `YOUTUBE_API_KEY` | tidak | *Secret*; tidak digunakan selama compliance `PENDING` |
+| `YOUTUBE_COMPLIANCE_APPROVED` | tidak | Default `false`; **jangan** diubah tanpa persetujuan tertulis |
+| `SCHEDULER_ENABLED_JOBS` | tidak | Mis. `musicbrainz_sync,spotify_snapshot` |
+| `WATCHLIST_PATH` | tidak | File MBID artis yang dipantau |
+| `RATE_LIMIT_PER_MINUTE` | tidak | Default `120`; limiter per proses (multi-instance butuh solusi terpusat) |
+| `RANKING_TIE_METHOD`, `RANKING_MIN_COHORT_SIZE`, `RANKING_SPOTIFY_SIGNAL` | tidak | **`PENDING`** — job ranking terblokir sampai diisi pemilik proyek |
+
+### 3.2 Environment variables — frontend
+| Variabel | Keterangan |
+| :--- | :--- |
+| `NEXT_PUBLIC_API_BASE_URL` | URL publik backend (bukan *secret*) |
+
+### 3.3 Scheduler
+Cron (GitHub Actions atau PaaS Cron — `PENDING`) cukup memanggil:
+```bash
+alembic upgrade head            # saat rilis
+kpop jobs run musicbrainz_sync  # mis. harian
+kpop jobs run spotify_snapshot  # harian
+kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
+```
+Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`. **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**

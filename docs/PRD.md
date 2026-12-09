@@ -73,3 +73,21 @@ Memungkinkan pengguna membandingkan **2 hingga 4 album** secara berdampingan mel
 - **Kinerja:** Respons endpoint query/ranking `< 500 ms` dengan indexing PostgreSQL.
 - **Skalabilitas Awal:** ~100 pengguna aktif (*read-heavy*) (`CONFIRMED`).
 - **Kepatuhan ToS:** Mematuhi batas *rate limit* MusicBrainz (1 req/detik), *Development Mode* Spotify, dan kebijakan retensi YouTube API Services.
+
+---
+
+## 5. Status Implementasi Stage 2 (Desember 2026)
+
+| Requirement | Status | Catatan |
+| :--- | :--- | :--- |
+| FR-1.1 Validasi input compare | Selesai | Backend (Pydantic, 422/404) + umpan balik UI (maks. 4, tanpa duplikat, UUID); backend tetap sumber kebenaran. |
+| FR-1.2 Data hilang jujur | Selesai | API `null`; UI menampilkan **"Data Tidak Tersedia"**. |
+| FR-1.3 Atribusi & timestamp | Selesai | Sumber, status data, dan `last_updated_at` per metrik; disclaimer Spotify & YouTube. |
+| FR-1.4 UI states | Selesai | Skeleton, empty, error (+ coba lagi), dan state album tidak ditemukan. |
+| Pencarian & seleksi album | Selesai | Pencarian *debounced* via `GET /albums?search=`; URL `/compare?ids=...` dapat dibagikan. |
+| Metrik YouTube pada compare | **Disabled** | Ditampilkan sebagai "Integrasi dinonaktifkan" sampai compliance disetujui. |
+| Top Albums This Month (halaman & API) | Selesai | Main vs Partial dalam tab terpisah, label `COMPLETE`/`PARTIAL SCORE`, metadata run, metodologi, filter periode & status. |
+| Perhitungan ranking | **Blocked (`PENDING`)** | Engine (Percentile Rank, 50/50, Complete Data Default) diimplementasikan & diuji, tetapi job menolak berjalan sampai *tie handling*, *minimum cohort size*, dan metodologi skor Spotify diputuskan. |
+| Main Ranking dengan data nyata | **Tidak dapat terisi saat ini** | Tanpa data YouTube tidak ada album yang memenuhi *Complete Data Default*; bobot 50/50 **tidak** diubah dan tidak ada ranking 50:50 palsu. |
+
+**Risiko produk baru (`PENDING` keputusan pemilik):** Spotify menghapus `album.popularity` dan `artist.followers` dari Web API (changelog Feb 2026). Jika tidak tersedia untuk aplikasi proyek, sinyal Spotify juga kosong sehingga Partial Ranking pun tidak dapat terisi.

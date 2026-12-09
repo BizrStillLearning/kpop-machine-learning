@@ -64,3 +64,17 @@ Dokumen ini mengevaluasi usulan *technology stack* awal beserta *trade-off* untu
 - **Strategi Hibrid yang Disarankan:**
   - **CSV** untuk dataset mentah hasil kurasi manual atau ekspor yang perlu mudah diperiksa manusia dan kompatibel dengan Git/diff.
   - **Parquet** untuk *processed ML datasets* karena mempertahankan tipe data (tanggal, float, kategori) secara presisi dan lebih cepat dibaca Pandas.
+
+---
+
+## 3. Versi Aktual Terpasang (Stage 1–2)
+
+| Layer | Paket (versi) | Alasan |
+| :--- | :--- | :--- |
+| Backend | Python 3.11+ (diuji 3.13), FastAPI 0.166, Uvicorn 0.56, SQLAlchemy 2.1, Alembic 1.20, psycopg 3.3, Pydantic 2.14, pydantic-settings 2.16, httpx 0.29 | Sesuai §2.2/§2.4; httpx untuk adapter API eksternal dengan *mock transport* saat test |
+| Backend dev | pytest 9, ruff 0.17, mypy 2.4 | Standar DEVELOPMENT_GUIDE §3 |
+| Database | PostgreSQL 16 (Docker lokal, port host 5433) | Sesuai §2.4 |
+| Frontend | Next.js 16.5 (App Router), React 19.3, TypeScript 5.9 (`strict`), Tailwind CSS 4.3 | Sesuai §2.1; TypeScript 5.9 dipilih karena `eslint-config-next` mensyaratkan `< 6.1` |
+| Frontend dev | Vitest 5, Testing Library (React 16, user-event 14, jest-dom 8), jsdom 31, ESLint 10 + `eslint-config-next`, Prettier 3 | Unit/komponen test tanpa browser |
+
+**Tidak dipakai (belum dibutuhkan):** Pandas, NumPy (tidak ada transformasi tabular di Stage 1–2), Scikit-learn & Joblib (`DEFERRED`). Tidak ada library chart: grafik perbandingan memakai bar CSS sederhana.

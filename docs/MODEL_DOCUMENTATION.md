@@ -71,3 +71,7 @@ Model prediksi tidak dapat menangkap faktor eksternal mendadak yang tidak tercat
 - Kontroversi atau perubahan formasi anggota tepat menjelang/saat rilis.
 
 Oleh karena itu, setiap prediksi di UI wajib disertai **estimasi ketidakpastian** (berbasis error historis pada *validation/test set*) dan penjelasan bahwa angka tersebut adalah estimasi statistik, bukan kepastian pasar.
+
+---
+
+> **Catatan Status Implementasi (Desember 2026):** Stage 1–2 telah diimplementasikan tanpa komponen ML apa pun — tidak ada training, artefak `.joblib`, tabel `model_versions`/`predictions`, maupun endpoint prediksi. Dokumen ini tidak berubah dan tetap `DEFERRED` (Stage 3–4).
