@@ -69,7 +69,7 @@ flowchart LR
 ---
 
 ## 5. Stage 3 & 4 — ML Research & Integration (`DEFERRED`)
-Pipeline ML offline, *Joblib artifacts*, `model_versions`, dan `predictions` ditunda hingga Stage 3 membuktikan kelayakan dataset dan model.
+**Status Des 2026:** pipeline ML offline Stage 3 telah dibangun di `ml/` (paket `kpop_ml`, virtualenv terpisah, tidak diimpor backend/frontend; artefak Joblib lokal berlabel `RESEARCH_ONLY`), tetapi belum pernah dijalankan pada data nyata karena dataset `NO-GO`. `model_versions` dan `predictions` tetap ditunda (Stage 4). Pipeline ML offline, *Joblib artifacts*, `model_versions`, dan `predictions` ditunda hingga Stage 3 membuktikan kelayakan dataset dan model.
 
 ---
 

@@ -43,3 +43,9 @@ config/watchlist.txt
 .vscode/
 .DS_Store
 Thumbs.db
+
+# --- Stage 3 ML research ---
+ml/.venv/
+ml/artifacts/
+# ml/data/ is already covered by the data/ rule above
+*.joblib

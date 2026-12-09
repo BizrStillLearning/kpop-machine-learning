@@ -40,7 +40,7 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | **Database** | PostgreSQL (PaaS: Neon/Supabase) | Stage 1–2 | `RECOMMENDED` (PaaS terpisah `CONFIRMED`; provider konkret `PENDING`) |
 | **Scheduler** | Scheduled Cron (GitHub Actions / PaaS Cron) | Stage 1–2 | `CONFIRMED` (Cron jobs); provider konkret `PENDING` |
 | **Data Processing** | Python, Pandas, NumPy | Stage 1 & 3 | `RECOMMENDED` |
-| **Machine Learning** | Scikit-learn, Joblib | Stage 3–4 (`DEFERRED`) | `RECOMMENDED` |
+| **Machine Learning** | Scikit-learn, Joblib, Pandas, NumPy | Stage 3 (pipeline riset `ml/`), Stage 4 `DEFERRED` | `RECOMMENDED` |
 | **Lisensi Repo** | MIT License (*source code* saja) | Seluruh tahap | `CONFIRMED` |
 
 ---
@@ -54,7 +54,8 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | Stage 2 — Top Albums This Month | **Halaman & API selesai; perhitungan ranking `BLOCKED`** sampai keputusan `PENDING` (*ties*, *min cohort*, metode Spotify) diambil |
 | YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy* |
 | Spotify `popularity`/`followers` | **Risiko**: dihapus dari Web API (changelog Feb 2026); disimpan `NULL` bila tidak tersedia |
-| Stage 3–4 (ML) | `DEFERRED` |
+| Stage 3 — ML Research | **Dimulai (branch `stage-3-ml-research`)**: audit ulang dataset → **`NO-GO`** (tidak ada data penjualan berlisensi); pipeline riset offline `ml/` selesai & diuji; **tidak ada model terlatih** |
+| Stage 4 — ML Integration | `DEFERRED` |
 
 ### Quick Start
 ```bash

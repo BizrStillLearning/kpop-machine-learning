@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan alur kerja training offline, penanganan *missing data*, strategi validasi temporal, kandidat algoritma, dan mekanisme *model versioning*.
 
-> **Status (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)**. Berdasarkan strategi *Staged Development* dan hasil audit data, pelatihan model ditunda hingga Stage 3 (*ML Research*) menemukan dataset historis penjualan fisik yang legal, lengkap, dan bebas *data leakage* (lihat [DATA_DOCUMENTATION.md](DATA_DOCUMENTATION.md)).
+> **Status (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)** — pipeline Stage 3 tersedia (§6), training **`NO-GO`** karena dataset. Berdasarkan strategi *Staged Development* dan hasil audit data, pelatihan model ditunda hingga Stage 3 (*ML Research*) menemukan dataset historis penjualan fisik yang legal, lengkap, dan bebas *data leakage* (lihat [DATA_DOCUMENTATION.md](DATA_DOCUMENTATION.md)).
 
 ---
 
@@ -77,4 +77,30 @@ Setiap model yang lolos evaluasi disimpan sebagai paket artefak berversi (misal 
 
 ---
 
-> **Catatan Status Implementasi (Desember 2026):** Stage 1–2 telah diimplementasikan tanpa komponen ML apa pun — tidak ada training, artefak `.joblib`, tabel `model_versions`/`predictions`, maupun endpoint prediksi. Dokumen ini tidak berubah dan tetap `DEFERRED` (Stage 3–4).
+## 6. Implementasi Pipeline Stage 3 (`ml/`, paket `kpop_ml`)
+
+> **Status:** pipeline **diimplementasikan dan diuji**; **belum pernah dijalankan pada data nyata** karena belum ada dataset berlisensi (DATA_DOCUMENTATION §7). Tidak ada artefak model yang dihasilkan.
+
+| Langkah (§1) | Implementasi |
+| :--- | :--- |
+| Raw dataset + kepatuhan | CSV sesuai kontrak (`ml/README.md`) + **manifest lisensi** (`configs/manifest.template.json`). `load_dataset` menolak lisensi kosong/`unknown`, tanpa `license_reference`, tanpa `approved_for_research=true` + `approved_by`, `target_source` campuran, atau hash SHA-256 CSV yang berbeda dari manifest. |
+| Schema & quality check | `validate_frame`: kunci unik, tanggal penuh `YYYY-MM-DD`, tipe album, bilangan bulat ≥ 0; nilai kosong tetap `NaN` (tidak pernah 0); peringatan bila `sales_30d < sales_7d`. |
+| Target dari observasi | `kpop-ml build-targets`: hanya jendela tepat `[T0, T0+h-1]` dari **satu** sumber; bulan/minggu kalender ditolak; duplikat yang bertentangan → error. |
+| Temporal feature engineering | `features.build_features` (aturan cutoff di MODEL_DOCUMENTATION §7.1); diuji dengan *property test* bahwa perubahan data pada/ setelah $T_0$ tidak mengubah fitur sebelumnya. |
+| EDA | `kpop-ml profile`: cakupan, missing per kolom, distribusi target (kuantil, *skew* mentah vs `log1p`), outlier IQR pada skala log, konsentrasi artis, korelasi Spearman fitur–target. |
+| Temporal split | 70/15/15 berdasarkan **tanggal rilis** (tanggal yang sama tidak terpecah) + **embargo**: baris train/val yang jendela targetnya belum selesai sebelum awal periode berikutnya dibuang. |
+| Tuning | *Expanding-window CV* (default 3 fold) di dalam train; grid kecil per kandidat (`configs/experiment.default.json`). |
+| Kandidat | Heuristic baseline (penjualan album sebelumnya → median debut per tipe), `Ridge`, `RandomForestRegressor`, `HistGradientBoostingRegressor` — semua pada `log1p(y)`, preprocessing di dalam `Pipeline`. XGBoost/LightGBM tidak ditambahkan (belum ada bukti kebutuhan). |
+| Seleksi | RMSLE validasi terendah; **Occam**: model paling sederhana dalam toleransi 2% dipilih. |
+| Evaluasi akhir | Satu kali *refit* pada train+val (ber-embargo), satu kali evaluasi pada test. |
+| Artefak | `ml/artifacts/sales_<h>/<run_id>/model.joblib` + `metadata.json` (status `RESEARCH_ONLY`, hash dataset & artefak, manifest lisensi, fitur, config, versi library, split, metrik semua model, *promotion gate*, residual quantile). |
+
+### 6.1 Ambang minimum (`RECOMMENDED`, belum dikonfirmasi pemilik)
+`min_rows_per_horizon = 300`, `min_eval_rows = 30` per periode validasi/test. Di bawah ambang, run dicatat `INSUFFICIENT_DATA` dan **tidak ada model yang dilatih**.
+
+### 6.2 Penyimpanan artefak & reproduktibilitas
+- Artefak dan dataset **tidak masuk Git** (`ml/artifacts/`, `data/`, `*.joblib` di `.gitignore`). Penyimpanan jangka panjang (object storage / Git LFS / registry) **`PENDING`** dan diputuskan di Stage 4.
+- Reproduksi: dataset + manifest yang sama, config yang sama, seed tetap (`42`) → metrik identik (diuji). Versi pustaka terpasang: Python 3.13, scikit-learn 1.9.1, pandas 3.1.2, numpy 2.5.5, joblib 1.6.0.
+- Perintah: lihat `ml/README.md` dan [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) §7.
+
+> **Catatan:** Tidak ada tabel `model_versions`, endpoint, atau integrasi aplikasi (Stage 4).

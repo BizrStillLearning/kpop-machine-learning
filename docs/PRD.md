@@ -91,3 +91,5 @@ Memungkinkan pengguna membandingkan **2 hingga 4 album** secara berdampingan mel
 | Main Ranking dengan data nyata | **Tidak dapat terisi saat ini** | Tanpa data YouTube tidak ada album yang memenuhi *Complete Data Default*; bobot 50/50 **tidak** diubah dan tidak ada ranking 50:50 palsu. |
 
 **Risiko produk baru (`PENDING` keputusan pemilik):** Spotify menghapus `album.popularity` dan `artist.followers` dari Web API (changelog Feb 2026). Jika tidak tersedia untuk aplikasi proyek, sinyal Spotify juga kosong sehingga Partial Ranking pun tidak dapat terisi.
+
+**Stage 3 (Des 2026):** Fitur *Album Sales Prediction* tetap tidak tersedia bagi pengguna. Riset ML dimulai, tetapi dataset penjualan fisik berlisensi tidak ditemukan (`NO-GO`); hanya pipeline riset offline yang dibangun. Tidak ada perubahan pada fitur Stage 2.

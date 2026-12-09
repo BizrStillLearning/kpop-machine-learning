@@ -35,7 +35,7 @@ kpop-machine-learning/
 │   ├── alembic/                        # Skrip migrasi skema PostgreSQL
 │   ├── tests/                          # Unit tests (pytest) & API contract tests
 │   └── pyproject.toml
-├── ml/                                 # Stage 3 ML Research (DEFERRED — belum aktif di Stage 1-2)
+├── ml/                                 # Stage 3 ML Research — pipeline riset offline (lihat §7)
 ├── data/                               # (Gitignored untuk file besar) raw/ dan processed/
 ├── models/                             # (Gitignored untuk biner) Stage 4 .joblib + metadata.json
 └── infra/                              # docker-compose.yml (PostgreSQL lokal) & .env.example
@@ -145,3 +145,27 @@ npm test && npm run typecheck && npm run lint && npm run build
 - Test backend memakai `TEST_DATABASE_URL` (default `.../kpop_test`) dan menolak berjalan pada database yang namanya tidak mengandung `kpop_test`.
 - Semua API eksternal di-*mock* (`httpx.MockTransport`; `fetch` di-*stub* pada frontend). Tidak ada test yang memanggil API produksi.
 - Keterbatasan: tidak ada test browser nyata (Playwright) — responsivitas diverifikasi lewat struktur kelas/komponen dan build produksi.
+
+## 7. Stage 3 — ML Research (`ml/`)
+
+```text
+ml/
+├── README.md                      # kontrak dataset + perintah
+├── pyproject.toml                 # paket kpop-ml (terpisah dari backend)
+├── configs/
+│   ├── experiment.default.json    # seed, split, ambang minimum, grid
+│   └── manifest.template.json     # manifest lisensi dataset
+├── kpop_ml/                       # dataset, targets, features, splits, models, evaluation, profile, experiment, cli
+├── tests/                         # synthetic.py = fixture SINTETIS (hanya untuk test mekanika)
+├── data/                          # dataset (di-gitignore)
+└── artifacts/                     # model.joblib + metadata.json (di-gitignore)
+```
+
+```bash
+cd ml
+python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
+.venv/Scripts/pytest && .venv/Scripts/ruff check kpop_ml tests && .venv/Scripts/mypy kpop_ml
+.venv/Scripts/kpop-ml validate|profile|train --data data/<file>.csv --manifest data/<file>.manifest.json
+```
+
+`ml/` memakai virtualenv sendiri dan tidak diimpor oleh backend/frontend. Semua perintah yang membaca data melewati gerbang lisensi (MODEL_TRAINING §6).

@@ -1,6 +1,6 @@
 # Model Documentation — K-pop Machine Learning
 
-> **Status Fitur (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)**. Fitur *Album Sales Prediction* (7 hari & 30 hari) tetap menjadi tujuan penelitian, tetapi **tidak diimplementasikan** pada Stage 1–2 hingga tersedia dataset legal yang memenuhi syarat.
+> **Status Fitur (`CONFIRMED`):** **`DEFERRED` (Stage 3–4)** — Stage 3 dimulai Des 2026; pipeline riset tersedia, **training `NO-GO`** karena dataset (lihat §7). Fitur *Album Sales Prediction* (7 hari & 30 hari) tetap menjadi tujuan penelitian, tetapi **tidak diimplementasikan** pada Stage 1–2 hingga tersedia dataset legal yang memenuhi syarat.
 
 Dokumen ini mendefinisikan spesifikasi masalah machine learning, variabel target, desain fitur, strategi pencegahan *data leakage*, serta keterbatasan model untuk fitur **Album Sales Prediction**.
 
@@ -74,4 +74,20 @@ Oleh karena itu, setiap prediksi di UI wajib disertai **estimasi ketidakpastian*
 
 ---
 
-> **Catatan Status Implementasi (Desember 2026):** Stage 1–2 telah diimplementasikan tanpa komponen ML apa pun — tidak ada training, artefak `.joblib`, tabel `model_versions`/`predictions`, maupun endpoint prediksi. Dokumen ini tidak berubah dan tetap `DEFERRED` (Stage 3–4).
+## 7. Status Stage 3 — ML Research (9 Desember 2026)
+
+| Item | Status | Bukti |
+| :--- | :--- | :--- |
+| Dataset ground truth 7d / 30d | **`NO-GO`** | Audit ulang [DATA_DOCUMENTATION.md](DATA_DOCUMENTATION.md) §7 |
+| EDA pada data nyata | **Belum dilakukan** (tidak ada dataset) | — |
+| Model terlatih | **Tidak ada** | Tidak ada artefak; tidak ada klaim akurasi |
+| Pipeline eksperimen (`ml/`) | **Selesai & diuji** (34 test, fixture sintetis) | [MODEL_TRAINING.md](MODEL_TRAINING.md) §6 |
+| Integrasi API/frontend, `model_versions`, `predictions` | **Tidak dibuat** | Ruang lingkup Stage 4 |
+
+### 7.1 Keputusan teknis yang diimplementasikan (`RECOMMENDED`)
+- **Model terpisah per horizon** (sesuai §1 `CONFIRMED`). Pendekatan *multi-output* tidak digunakan: himpunan album dengan target 7d dan 30d bisa berbeda, aturan kelayakan riwayat berbeda per horizon (lihat di bawah), dan pemisahan sudah dikonfirmasi.
+- **Kelayakan riwayat penjualan (penajaman §5.1):** penjualan album sebelumnya untuk horizon *h* hanya dipakai bila jendela targetnya **sudah selesai** sebelum $T_0$ (`prior_release + h hari <= T0`). Contoh: total 30 hari album yang rilis 20 hari sebelumnya belum diketahui saat $T_0$ → `NaN`.
+- **Fitur yang diimplementasikan:** `track_count`, `career_days` (butuh `artist_debut_date`), `days_since_last_release`, `n_prior_releases`, `n_eligible_priors`, `is_debut`, `prev_log_sales`, `artist_mean_log_sales`, `release_month`, `release_dayofweek`, `album_type`, `artist_type`. Sinyal pra-rilis Spotify/YouTube **tidak** diimplementasikan karena tidak tersedia (DATA_DOCUMENTATION §7).
+- `is_debut` relatif terhadap cakupan dataset: dataset yang tidak memuat diskografi lengkap akan salah menandai *comeback* sebagai debut (keterbatasan yang harus diaudit saat EDA).
+
+> **Catatan Status Implementasi (Desember 2026):** Tidak ada tabel `model_versions`/`predictions` maupun endpoint prediksi (Stage 4). Status fitur tetap `DEFERRED` hingga dataset berlisensi tersedia.
