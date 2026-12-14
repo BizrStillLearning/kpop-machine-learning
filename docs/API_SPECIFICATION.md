@@ -142,3 +142,15 @@ Selalu `200`. Body:
 - **Response 200:** `album {id, title, artist, release_type, release_date}`, `predicted_at` (UTC), `results[]`, `disclaimer`, `limitations[]`. Setiap hasil: `horizon`, `status`, `target_window {start, end}` (= $[T_0, T_0+h-1]$), `estimated_sales` (bilangan bulat, `null` bila bukan `OK`), `estimate_range {lower, upper, method}` (p10–p90 residual log validasi), `model_version`, `target_source`, `reason_code`, `message`, `missing_inputs[]`, `missing_optional_inputs[]`, `inputs` (nilai fitur yang diterima model; `null` = tidak diketahui).
 - **`INSUFFICIENT_DATA`** (data tidak pernah dikarang): `RELEASE_DATE_MISSING`, `ALBUM_TYPE_MISSING`, `SALES_HISTORY_MISSING` (artis punya rilis sebelumnya tetapi tidak ada `sales_observations` dari sumber target model untuk rilis-rilis tersebut), `SALES_HISTORY_CONFLICT`.
 - **Input opsional** yang kosong (`track_count`, `artist_type`, `artist_debut_date`) tidak menghentikan prediksi — pipeline mengimputasinya persis seperti saat training — tetapi dilaporkan di `missing_optional_inputs`.
+
+## 7. Katalog Grup K-pop & Integrasi (Desember 2026)
+
+Format respons & error sama dengan endpoint lain (`{"error":{"code","message","details"}}`). Album grup memakai endpoint yang sudah ada: `GET /api/v1/albums?artist_id=<group_id>` (tidak ada endpoint duplikat).
+
+| Endpoint | Keterangan |
+| :--- | :--- |
+| `GET /api/v1/groups` | `search` (nama + nama alternatif), `generation` (`gen3`/`gen4`/`gen5`), `group_category` (`boy_group`/`girl_group`/`coed_group`), `status` (`active`/`disbanded`), `sort_by` (`name`/`debut_year`), `order`, `page`, `limit` (≤ 100). Respons berpaginasi + `generation_note` & `source_note` |
+| `GET /api/v1/groups/{id}` | Detail: member (`current`/`former`, nama sesuai MusicBrainz), `spotify` (ID, URL, gambar, waktu sinkron), `youtube` (channel dari relasi URL MusicBrainz, `verification: MUSICBRAINZ_LINKED`), `sources` (MusicBrainz, situs resmi, `catalog_synced_at`), `updated_at`. 404 `NOT_FOUND` |
+| `GET /api/v1/groups/{id}/youtube` | Video terbaru channel tertaut, diambil **live** (tidak disimpan, tanpa skor/ranking). `status`: `DISABLED_PENDING_COMPLIANCE` (default), `NOT_CONFIGURED`, `NO_CHANNEL`, `CHANNEL_NOT_FOUND`, `QUOTA_EXCEEDED`, `UNAVAILABLE`, `OK` |
+| `GET /api/v1/integrations/status` | Status MusicBrainz/Spotify/YouTube (hanya boolean & status — **tidak pernah** nilai *credential*), sinkron terakhir, kuota YouTube, cakupan katalog, daftar `PENDING` |
+| `POST /api/v1/sync/jobs/{name}` | `202` + job berjalan di latar. `Authorization: Bearer <SYNC_API_TOKEN>` (dibandingkan *constant-time*). `503` bila token belum diset, `401` token salah, `404` job tidak diizinkan. Diizinkan: `catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; tetap tunduk pada `SCHEDULER_ENABLED_JOBS` & *advisory lock* |

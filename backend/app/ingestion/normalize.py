@@ -14,6 +14,10 @@ _SPOTIFY_URL = re.compile(
 )
 _YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _FULL_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_BARCODE = re.compile(r"^\d{8,14}$")
+_YOUTUBE_CHANNEL_URL = re.compile(
+    r"^https?://(?:www\.|m\.)?youtube\.com/channel/(UC[A-Za-z0-9_-]{22})/?(?:[?#].*)?$"
+)
 
 
 def normalize_text(value: str | None) -> str | None:
@@ -69,3 +73,24 @@ def spotify_id_from_url(url: str, kind: str) -> str | None:
 
 def is_valid_youtube_video_id(value: str | None) -> bool:
     return bool(value and _YOUTUBE_ID.match(value))
+
+
+def normalize_barcode(value: str | None) -> str | None:
+    """UPC/EAN digits only (8–14). Anything else (blank, "none", letters) -> None."""
+    if not value:
+        return None
+    cleaned = value.strip()
+    return cleaned if _BARCODE.match(cleaned) else None
+
+
+def same_barcode(a: str | None, b: str | None) -> bool:
+    """UPC-A (12) and EAN-13 with a leading 0 are the same code; compare without leading zeros."""
+    if not a or not b:
+        return False
+    return a.lstrip("0") == b.lstrip("0")
+
+
+def youtube_channel_id_from_url(url: str) -> str | None:
+    """Only canonical `/channel/UC...` URLs; handles (`/@name`) or `/user/` need an API lookup."""
+    match = _YOUTUBE_CHANNEL_URL.match(url.strip())
+    return match.group(1) if match else None

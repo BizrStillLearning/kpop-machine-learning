@@ -52,6 +52,7 @@ class NormalizedAlbum:
     track_count: int | None
     spotify_album_id: str | None
     tracks: tuple[NormalizedTrack, ...]
+    barcode: str | None = None
 
 
 def choose_representative_release(
@@ -148,6 +149,8 @@ def upsert_album(session: Session, artist: Artist, data: NormalizedAlbum) -> Alb
     album.release_type = data.release_type
     album.release_date = data.release_date
     album.track_count = data.track_count
+    if data.barcode is not None:
+        album.barcode = data.barcode
     if data.spotify_album_id and album.spotify_album_id != data.spotify_album_id:
         if album.spotify_album_id is None and not _id_taken(
             session, Album.spotify_album_id, data.spotify_album_id, album.id

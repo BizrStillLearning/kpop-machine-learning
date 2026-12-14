@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     youtube_api_base_url: str = "https://www.googleapis.com/youtube/v3"
     youtube_api_key: SecretStr = SecretStr("")
     youtube_compliance_approved: bool = False
+    # Local guard below Google's default 10,000 units/day; counted per process (see youtube.py).
+    youtube_daily_quota_units: int = Field(default=2000, ge=0)
+    youtube_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    # Bearer token for POST /api/v1/sync/jobs/{name}. Empty = the sync endpoint is disabled.
+    sync_api_token: SecretStr = SecretStr("")
 
     http_timeout_seconds: float = Field(default=15.0, gt=0)
     http_max_retries: int = Field(default=3, ge=0, le=10)

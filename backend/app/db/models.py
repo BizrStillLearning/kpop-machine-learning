@@ -1,8 +1,9 @@
 """ORM models for the nine active Stage 1–2 entities (see docs/DATABASE_SCHEMA.md).
 
+Migration 0002 adds catalog columns on `artists` and `artist_memberships`.
 `model_versions` and `predictions` are intentionally absent: Stage 4 reads the model version from
 the artifact's metadata.json and does not store predictions (docs/DATABASE_SCHEMA.md §3).
-Every CHECK/UNIQUE/INDEX here is mirrored in alembic/versions/0001_initial_schema.py.
+Every CHECK/UNIQUE/INDEX here is mirrored in alembic/versions/0001_initial_schema.py and 0002.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from sqlalchemy import (
     Integer,
     MetaData,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -37,6 +39,7 @@ from app.db.enums import (
     AvailabilityStatus,
     ChartSource,
     DataStatus,
+    GroupCategory,
     IngestionSource,
     IngestionStatus,
     Platform,
@@ -82,12 +85,67 @@ class Artist(Base):
     debut_date: Mapped[date | None] = mapped_column(Date)
     musicbrainz_id: Mapped[str | None] = mapped_column(String(36), unique=True)
     spotify_artist_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # -- catalog fields (migration 0002). All sourced from MusicBrainz unless noted; NULL = unknown.
+    aliases: Mapped[list[str] | None] = mapped_column(JSONB)
+    disambiguation: Mapped[str | None] = mapped_column(Text)
+    country: Mapped[str | None] = mapped_column(CHAR(2))
+    # Year of the MusicBrainz life-span begin (formation/debut as recorded there; may be partial).
+    debut_year: Mapped[int | None] = mapped_column(SmallInteger)
+    ended: Mapped[bool | None] = mapped_column(Boolean)
+    # Parsed from the MusicBrainz disambiguation text only ("girl group", "boy group", ...).
+    group_category: Mapped[str | None] = mapped_column(String(20))
+    official_url: Mapped[str | None] = mapped_column(Text)
+    # From the MusicBrainz "youtube" URL relation (editor-curated official channel link).
+    # Not unique: sub-units often share their parent group's channel.
+    youtube_channel_id: Mapped[str | None] = mapped_column(String(24), index=True)
+    image_url: Mapped[str | None] = mapped_column(Text)  # Spotify artist image
+    catalog_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    spotify_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
-    __table_args__ = (CheckConstraint("btrim(name) <> ''", name="name_not_blank"),)
+    __table_args__ = (
+        CheckConstraint("btrim(name) <> ''", name="name_not_blank"),
+        CheckConstraint(
+            f"group_category IS NULL OR group_category IN ({sql_in(GroupCategory)})",
+            name="group_category",
+        ),
+        CheckConstraint(
+            "youtube_channel_id IS NULL OR youtube_channel_id ~ '^UC[A-Za-z0-9_-]{22}$'",
+            name="youtube_channel_id_format",
+        ),
+    )
+
+
+class ArtistMembership(Base):
+    """Group membership from MusicBrainz "member of band" relations (migration 0002).
+
+    One row per membership period; the importer replaces a group's rows on every sync.
+    """
+
+    __tablename__ = "artist_memberships"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("artists.id", ondelete="CASCADE"), nullable=False
+    )
+    member_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("artists.id", ondelete="CASCADE"), nullable=False
+    )
+    begin: Mapped[str | None] = mapped_column(String(10))  # partial MB date: YYYY[-MM[-DD]]
+    end: Mapped[str | None] = mapped_column(String(10))
+    ended: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    attributes: Mapped[list[str] | None] = mapped_column(JSONB)  # e.g. ["original", "vocals"]
+    source: Mapped[str] = mapped_column(String(50), nullable=False)
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("group_id <> member_id", name="not_self"),
+        Index("ix_artist_memberships_group_id", "group_id"),
+        Index("ix_artist_memberships_member_id", "member_id"),
+    )
 
 
 class Album(Base):
@@ -108,6 +166,9 @@ class Album(Base):
     # Representative MusicBrainz release chosen deterministically inside the release group.
     musicbrainz_release_id: Mapped[str | None] = mapped_column(String(36), unique=True)
     spotify_album_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Barcode (UPC/EAN) of the representative MusicBrainz release (migration 0002). Used only to
+    # link a Spotify album by exact `external_ids.upc` match — never by title.
+    barcode: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
@@ -424,4 +485,5 @@ ACTIVE_TABLES = (
     "sales_observations",
     "ranking_runs",
     "monthly_rankings",
+    "artist_memberships",
 )

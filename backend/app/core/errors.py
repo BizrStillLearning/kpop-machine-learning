@@ -78,3 +78,10 @@ class PredictionFailedError(AppError):
 
     code = "PREDICTION_FAILED"
     status_code = 500
+
+
+class QuotaExceededError(AppError):
+    """A local or provider API quota is exhausted (e.g. YouTube `quotaExceeded`)."""
+
+    code = "QUOTA_EXCEEDED"
+    status_code = 503

@@ -21,6 +21,7 @@ from app.core.rate_limit import MinIntervalRateLimiter
 from app.integrations.http import RetryPolicy, send_with_retry
 from app.schemas.external.musicbrainz import (
     MBArtist,
+    MBArtistSearch,
     MBRelease,
     MBReleaseBrowse,
     MBReleaseGroup,
@@ -99,6 +100,20 @@ class MusicBrainzClient:
     # -- public API --------------------------------------------------------------------------
     def get_artist(self, mbid: str) -> MBArtist:
         return self._parse(MBArtist, self._get(f"artist/{mbid}", {"inc": "url-rels"}))
+
+    def get_artist_catalog(self, mbid: str) -> MBArtist:
+        """Artist with aliases plus artist (members), label (contracts) and URL relations."""
+        return self._parse(
+            MBArtist,
+            self._get(f"artist/{mbid}", {"inc": "aliases+artist-rels+label-rels+url-rels"}),
+        )
+
+    def search_artists(self, query: str, *, offset: int = 0) -> MBArtistSearch:
+        """Lucene artist search, one page of up to PAGE_SIZE results."""
+        return self._parse(
+            MBArtistSearch,
+            self._get("artist", {"query": query, "limit": PAGE_SIZE, "offset": offset}),
+        )
 
     def iter_release_groups(self, artist_mbid: str, types: list[str]) -> Iterator[MBReleaseGroup]:
         offset = 0

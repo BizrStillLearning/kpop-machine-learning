@@ -132,6 +132,9 @@ npm run dev                                                       # http://local
 | `kpop ingest spotify-snapshot [--album-id <UUID>]` | Snapshot Spotify untuk album yang sudah dipetakan |
 | `kpop link-spotify album|artist <UUID> <SPOTIFY_ID>` | Pemetaan manual ID Spotify yang sudah diverifikasi operator |
 | `kpop jobs list` / `kpop jobs run <job> [--dry-run]` | Daftar & eksekusi job terjadwal |
+| `kpop ingest catalog [--limit N] [--query Q]` | Impor grup K-pop + member dari MusicBrainz (default: tag `k-pop`, debut ≥ 2012, satu query per tahun) |
+| `kpop ingest musicbrainz --from-catalog` | Ingest album semua grup katalog (lama: 1 permintaan/detik, ±2 permintaan per *release group*) |
+| `kpop ingest spotify-catalog [--artist-id <UUID>]` | Tautkan artis/album/track katalog ke Spotify (ID & UPC saja) |
 
 ## 6. Testing & Kualitas
 
@@ -194,3 +197,33 @@ Tanpa `ML_MODEL_*` (kondisi saat ini) status `UNAVAILABLE` dan `POST` menghasilk
 - `frontend/src/components/prediction/prediction-view.test.tsx`: pemilihan album, payload API, hasil, state loading/empty/error/unavailable, grid responsif.
 
 **Troubleshooting:** lihat [DEPLOYMENT.md](DEPLOYMENT.md) §4.1 untuk arti setiap `reason_code`. Setelah mengganti artefak, restart backend (model di-*cache* per proses).
+
+## 9. Katalog K-pop & Integrasi Spotify / YouTube
+
+### 9.1 Kredensial (hanya di `.env`, tidak pernah di kode, log, atau chat)
+| Variabel | Cara mendapatkan |
+| :--- | :--- |
+| `MUSICBRAINZ_USER_AGENT` | Tidak perlu akun. Isi `NamaApp/versi ( kontak )`; MusicBrainz meminta kontak yang dapat dihubungi |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | https://developer.spotify.com/dashboard → *Create app* → *Settings*. Alur yang dipakai: *Client Credentials* (tanpa login pengguna) |
+| `YOUTUBE_API_KEY` | Google Cloud Console → aktifkan *YouTube Data API v3* → *Credentials* → *API key*; batasi key ke API tersebut |
+| `SYNC_API_TOKEN` | String acak panjang buatan sendiri (mis. `python -c "import secrets; print(secrets.token_urlsafe(32))"`) |
+
+File: `.env` di root repo (di-*gitignore*). `.env.example` hanya berisi **nama** variabel tanpa nilai. Frontend tidak pernah menerima kredensial: semua panggilan Spotify/YouTube dilakukan backend.
+
+### 9.2 Menjalankan sinkronisasi
+```bash
+cd backend
+.venv/Scripts/alembic upgrade head                 # migrasi 0002 (aditif)
+.venv/Scripts/kpop ingest catalog                   # ±12 menit untuk ±630 grup (1 req/detik)
+.venv/Scripts/kpop ingest musicbrainz --from-catalog   # album; berjam-jam untuk seluruh katalog
+.venv/Scripts/kpop ingest spotify-catalog           # butuh kredensial Spotify yang valid
+```
+Status (tanpa *credential*): `GET /api/v1/integrations/status` → status per integrasi, waktu sinkron terakhir, kuota YouTube, jumlah cakupan katalog, dan daftar `PENDING`.
+
+### 9.3 Kuota & batas
+- MusicBrainz: 1 permintaan/detik; *search* dibatasi 500 hasil per query (karena itu *discovery* dipecah per tahun debut).
+- Spotify: *rate limit* 429 + `Retry-After` dihormati (retry terkontrol). Endpoint *batch* dan `top-tracks` dihapus Feb 2026; `popularity`/`followers` tidak tersedia (disimpan `NULL`).
+- YouTube: hanya `channels.list`, `playlistItems.list`, `videos.list` (1 unit masing-masing; 3 unit per grup yang belum di-*cache*). `search.list` (100 unit) tidak pernah dipanggil. `quotaExceeded` → berhenti memanggil sampai tengah malam waktu Pasifik.
+
+### 9.4 Tes API nyata
+`pytest tests/live -m live` — otomatis *skip* bila kredensial tidak ada di `.env`. Tes YouTube memakai *opt-in* eksplisit hanya untuk panggilan verifikasi (2 unit); fitur aplikasi tetap nonaktif.

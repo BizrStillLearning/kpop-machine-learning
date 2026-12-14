@@ -13,20 +13,41 @@ class MBUrl(_MB):
     resource: str
 
 
-class MBRelation(_MB):
-    type: str | None = None
-    target_type: str | None = Field(default=None, alias="target-type")
-    url: MBUrl | None = None
-
-
 class MBLifeSpan(_MB):
     begin: str | None = None
     end: str | None = None
+    ended: bool | None = None
 
 
 class MBArtistRef(_MB):
     id: str
     name: str
+    type: str | None = None
+    sort_name: str | None = Field(default=None, alias="sort-name")
+    disambiguation: str | None = None
+
+
+class MBLabelRef(_MB):
+    id: str
+    name: str
+
+
+class MBRelation(_MB):
+    type: str | None = None
+    target_type: str | None = Field(default=None, alias="target-type")
+    direction: str | None = None
+    begin: str | None = None
+    end: str | None = None
+    ended: bool | None = None
+    attributes: list[str] = Field(default_factory=list)
+    url: MBUrl | None = None
+    artist: MBArtistRef | None = None
+    label: MBLabelRef | None = None
+
+
+class MBAlias(_MB):
+    name: str
+    locale: str | None = None
     type: str | None = None
 
 
@@ -39,8 +60,17 @@ class MBArtist(_MB):
     id: str
     name: str
     type: str | None = None
+    country: str | None = None
+    disambiguation: str | None = None
     life_span: MBLifeSpan | None = Field(default=None, alias="life-span")
+    aliases: list[MBAlias] = Field(default_factory=list)
     relations: list[MBRelation] = Field(default_factory=list)
+
+
+class MBArtistSearch(_MB):
+    count: int = Field(ge=0)
+    offset: int = Field(default=0, ge=0)
+    artists: list[MBArtist] = Field(default_factory=list)
 
 
 class MBReleaseGroup(_MB):

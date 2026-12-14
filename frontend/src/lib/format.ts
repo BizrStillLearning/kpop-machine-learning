@@ -57,3 +57,21 @@ export const RELEASE_TYPE_LABEL: Record<string, string> = {
   ep: "EP / Mini Album",
   single: "Single",
 };
+
+export const GENERATION_LABEL: Record<string, string> = {
+  gen3: "Gen 3",
+  gen4: "Gen 4",
+  gen5: "Gen 5",
+};
+
+export const GROUP_CATEGORY_LABEL: Record<string, string> = {
+  boy_group: "Boy group",
+  girl_group: "Girl group",
+  coed_group: "Co-ed group",
+};
+
+export const GROUP_STATUS_LABEL: Record<string, string> = {
+  active: "Aktif",
+  disbanded: "Bubar",
+  unknown: "Status belum terverifikasi",
+};

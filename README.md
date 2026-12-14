@@ -52,7 +52,9 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | Stage 1 — Data Foundation | **Selesai**: 9 entitas + migrasi Alembic, adapter MusicBrainz & Spotify (diuji dengan *mock*), pipeline ingestion *idempotent*, `ingestion_runs`, scheduler CLI |
 | Stage 2 — Album Comparison | **Selesai**: pencarian, seleksi 2–4 album, `POST /api/v1/albums/compare`, tampilan tabel + grafik, URL dapat dibagikan |
 | Stage 2 — Top Albums This Month | **Halaman & API selesai; perhitungan ranking `BLOCKED`** sampai keputusan `PENDING` (*ties*, *min cohort*, metode Spotify) diambil |
-| YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy* |
+| Katalog Grup K-pop (Gen 3–5) | **Selesai (Desember 2026)**: impor dari MusicBrainz (628 grup, 1.594 artis member per 14 Des 2026), migrasi `0002`, `GET /api/v1/groups*`, halaman `/groups` & `/groups/[id]`. Cakupan dibatasi pada grup bertag `k-pop` di MusicBrainz — **bukan** jaminan katalog lengkap |
+| Spotify (katalog) | Kode selesai (tautan artis/album via ID & UPC saja). **Kredensial lokal ditolak Spotify (`invalid_client`)** — sinkronisasi Spotify belum pernah berhasil dijalankan |
+| YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy*. Tampilan live (tanpa penyimpanan) siap di balik `YOUTUBE_COMPLIANCE_APPROVED`; panggilan API nyata terverifikasi lewat `tests/live` |
 | Spotify `popularity`/`followers` | **Risiko**: dihapus dari Web API (changelog Feb 2026); disimpan `NULL` bila tidak tersedia |
 | Stage 3 — ML Research | **Dimulai (branch `stage-3-ml-research`)**: audit ulang dataset → **`NO-GO`** (tidak ada data penjualan berlisensi); pipeline riset offline `ml/` selesai & diuji; **tidak ada model terlatih** |
 | Stage 4 — ML Integration | **Integrasi selesai, prediksi `UNAVAILABLE`**: `GET /api/v1/models/active`, `POST /api/v1/predictions/sales`, halaman `/predictions`, loader artefak dengan validasi gate/checksum/versi. **Tidak ada model** yang dapat dilayani karena Phase 3 tidak menghasilkan artefak (dataset `NO-GO`) |
@@ -66,7 +68,7 @@ cd backend && python -m venv .venv && .venv/Scripts/pip install -e ".[dev]" && .
 cd ../frontend && npm install && npm run dev
 ```
 
-**Status fitur:** aktif — Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
+**Status fitur:** aktif — Direktori Grup K-pop (filter generasi/tipe + pencarian), Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
 Detail perintah, testing, dan variabel lingkungan: [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §4–§6 dan [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §3.
 
 ---

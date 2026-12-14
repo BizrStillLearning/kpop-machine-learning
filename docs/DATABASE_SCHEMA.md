@@ -220,3 +220,17 @@ erDiagram
 - `alembic check` dan test `test_models_match_migration` memastikan model ORM identik dengan migrasi.
 - `backend/tests/integration/test_schema.py` menguji PK/FK/unique/check/partial index pada PostgreSQL 16.
 - Stage 2 **tidak** menambah migrasi baru.
+
+## 6. Migrasi `0002` — Katalog Grup K-pop (Desember 2026)
+
+**Alasan:** direktori grup membutuhkan atribut grup (nama alternatif, generasi via tahun debut, tipe, status, situs resmi, channel YouTube) dan relasi member yang belum ada di skema `0001`. Tabel `artists` dipakai ulang (grup & member adalah artis); tidak ada tabel duplikat.
+
+**Sifat migrasi:** aditif saja — kolom baru *nullable*, satu tabel baru. Tidak ada kolom/baris lama yang diubah atau dihapus. `downgrade` menghapus hanya objek milik `0002`. Diverifikasi: `upgrade → downgrade 0001 → upgrade` dan `alembic check` bersih.
+
+| Tabel | Kolom baru | Keterangan |
+| :--- | :--- | :--- |
+| `artists` | `aliases` JSONB, `disambiguation`, `country` CHAR(2), `debut_year` SMALLINT, `ended` BOOL, `group_category` (`boy_group`/`girl_group`/`coed_group`, CHECK), `official_url`, `youtube_channel_id` (CHECK format `UC…`, *index* non-unik karena sub-unit berbagi channel), `image_url`, `catalog_synced_at`, `spotify_synced_at` | Semua dari MusicBrainz kecuali `image_url`/`spotify_synced_at` (Spotify). `NULL` = tidak diketahui |
+| `albums` | `barcode` VARCHAR(20) | UPC/EAN rilis representatif MusicBrainz; dipakai hanya untuk mencocokkan `external_ids.upc` Spotify |
+| `artist_memberships` (baru) | `group_id`, `member_id` (FK `artists`, CASCADE), `begin`, `end` (tanggal parsial MB), `ended`, `attributes` JSONB, `source`, `synced_at` | CHECK `group_id <> member_id`; index `group_id`, `member_id`. Baris satu grup diganti setiap sinkronisasi grup tersebut (sumber kebenaran: relasi MusicBrainz) |
+
+Generasi **tidak** disimpan: diturunkan dari `debut_year` saat dibaca (Gen 3 = 2012–2017, Gen 4 = 2018–2022, Gen 5 = 2023+; konvensi industri). Statistik YouTube tetap **tidak** disimpan di tabel mana pun.

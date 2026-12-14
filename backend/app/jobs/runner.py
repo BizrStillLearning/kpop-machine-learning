@@ -70,6 +70,41 @@ def read_watchlist(path: str) -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
+def catalog_group_mbids(factory: sessionmaker[Session]) -> list[str]:
+    from sqlalchemy import select
+
+    from app.db.models import Artist
+
+    with factory() as session:
+        rows = session.execute(
+            select(Artist.musicbrainz_id)
+            .where(Artist.catalog_synced_at.is_not(None), Artist.musicbrainz_id.is_not(None))
+            .order_by(Artist.name)
+        ).scalars()
+        return [mbid for mbid in rows if mbid]
+
+
+def _catalog_sync(ctx: JobContext) -> dict[str, Any]:
+    from app.ingestion.catalog_pipeline import CatalogImport, default_catalog_queries
+    from app.integrations.musicbrainz import MusicBrainzClient
+
+    if ctx.dry_run:
+        return {"would_search": default_catalog_queries(ctx.now.date())}
+    client = ctx.clients.get("musicbrainz") or MusicBrainzClient(ctx.settings)
+    result = CatalogImport(client, ctx.factory, now=lambda: ctx.now).run()
+    return _ingestion_detail(result) | {"discovered": result.discovered}
+
+
+def _spotify_catalog_sync(ctx: JobContext) -> dict[str, Any]:
+    from app.ingestion.spotify_catalog import SpotifyCatalogSync
+    from app.integrations.spotify import SpotifyClient
+
+    if ctx.dry_run:
+        return {"note": "dry run: no Spotify requests sent"}
+    client = ctx.clients.get("spotify") or SpotifyClient(ctx.settings)
+    return _ingestion_detail(SpotifyCatalogSync(client, ctx.factory).run())
+
+
 def _musicbrainz_sync(ctx: JobContext) -> dict[str, Any]:
     from app.ingestion.musicbrainz_pipeline import MusicBrainzIngestion
     from app.integrations.musicbrainz import MusicBrainzClient
@@ -149,6 +184,14 @@ JOBS: dict[str, JobSpec] = {
     for spec in (
         JobSpec(
             "musicbrainz_sync", "Refresh catalog metadata for watchlist artists", _musicbrainz_sync
+        ),
+        JobSpec(
+            "catalog_sync", "Import/refresh K-pop groups + members (MusicBrainz)", _catalog_sync
+        ),
+        JobSpec(
+            "spotify_catalog_sync",
+            "Link catalog artists/albums to Spotify (by IDs and UPC only)",
+            _spotify_catalog_sync,
         ),
         JobSpec("spotify_snapshot", "Daily Spotify snapshot for linked albums", _spotify_snapshot),
         JobSpec("monthly_ranking", "Calculate month-to-date engagement ranking", _monthly_ranking),
