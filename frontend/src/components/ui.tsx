@@ -144,41 +144,7 @@ export function Notice({
   );
 }
 
-export function AlbumCover({
-  src,
-  title,
-  size = "md",
-}: {
-  src: string | null;
-  title: string;
-  size?: "sm" | "md" | "lg";
-}) {
-  const dims = { sm: "h-12 w-12", md: "h-16 w-16", lg: "h-28 w-28 sm:h-32 sm:w-32" }[size];
-  if (!src) {
-    return (
-      <div
-        role="img"
-        aria-label={`Cover ${title} tidak tersedia`}
-        className={cx(
-          dims,
-          "flex shrink-0 items-center justify-center rounded-lg bg-slate-100 text-center text-[10px] leading-tight text-slate-400",
-        )}
-      >
-        No cover
-      </div>
-    );
-  }
-  return (
-    // External CDN covers (Spotify): plain <img> avoids proxying third-party images.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt={`Cover ${title}`}
-      loading="lazy"
-      className={cx(dims, "shrink-0 rounded-lg bg-slate-100 object-cover")}
-    />
-  );
-}
+export { AlbumCover } from "./album-cover";
 
 /** Horizontal 0–100 bar. Missing values render an explicit label instead of an empty bar. */
 export function ScoreBar({

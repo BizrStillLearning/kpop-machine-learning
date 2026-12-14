@@ -10,6 +10,7 @@ export interface ApiErrorBody {
 export interface ArtistRef {
   id: string;
   name: string;
+  artist_type?: string | null;
 }
 
 export interface AlbumSummary {
@@ -20,6 +21,10 @@ export interface AlbumSummary {
   release_date: string | null;
   track_count: number | null;
   cover_image_url: string | null;
+  cover_image_source?: "cover_art_archive" | "spotify" | "other" | null;
+  spotify_url?: string | null;
+  musicbrainz_url?: string | null;
+  catalog_synced_at?: string | null;
   spotify_popularity: number | null;
 }
 

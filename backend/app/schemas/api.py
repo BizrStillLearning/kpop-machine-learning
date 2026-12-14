@@ -51,6 +51,9 @@ class HealthResponse(BaseModel):
 class ArtistRef(BaseModel):
     id: uuid.UUID
     name: str
+    artist_type: str | None = Field(
+        default=None, description="MusicBrainz artist type: 'group', 'person', ... (null = unknown)"
+    )
 
 
 class AlbumSummary(BaseModel):
@@ -63,6 +66,12 @@ class AlbumSummary(BaseModel):
     release_date: date | None
     track_count: int | None
     cover_image_url: str | None
+    cover_image_source: Literal["cover_art_archive", "spotify", "other"] | None = Field(
+        default=None, description="Where the artwork URL comes from (derived from its host)."
+    )
+    spotify_url: str | None = None
+    musicbrainz_url: str | None = None
+    catalog_synced_at: datetime | None = None
     spotify_popularity: int | None = Field(
         description="Latest Spotify popularity (0–100 indicator, not streams); null if missing."
     )

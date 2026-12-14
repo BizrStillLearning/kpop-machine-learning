@@ -154,3 +154,18 @@ Format respons & error sama dengan endpoint lain (`{"error":{"code","message","d
 | `GET /api/v1/groups/{id}/youtube` | Video terbaru channel tertaut, diambil **live** (tidak disimpan, tanpa skor/ranking). `status`: `DISABLED_PENDING_COMPLIANCE` (default), `NOT_CONFIGURED`, `NO_CHANNEL`, `CHANNEL_NOT_FOUND`, `QUOTA_EXCEEDED`, `UNAVAILABLE`, `OK` |
 | `GET /api/v1/integrations/status` | Status MusicBrainz/Spotify/YouTube (hanya boolean & status — **tidak pernah** nilai *credential*), sinkron terakhir, kuota YouTube, cakupan katalog, daftar `PENDING` |
 | `POST /api/v1/sync/jobs/{name}` | `202` + job berjalan di latar. `Authorization: Bearer <SYNC_API_TOKEN>` (dibandingkan *constant-time*). `503` bila token belum diset, `401` token salah, `404` job tidak diizinkan. Diizinkan: `catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; tetap tunduk pada `SCHEDULER_ENABLED_JOBS` & *advisory lock* |
+
+### 7.1 Tambahan Katalog Album (Desember 2026)
+- `GET /api/v1/albums` — parameter baru:
+  - `release_type` (`album`/`ep`/`single`/`other`; nilai lain menghasilkan 422).
+  - `artist` (substring nama grup/artis).
+- Field baru setiap item list:
+  - `artist.artist_type`
+  - `cover_image_source` (`cover_art_archive`/`spotify`/`other`/null)
+  - `spotify_url`
+  - `musicbrainz_url`
+  - `catalog_synced_at`
+- `GET /albums/{id}` dan `POST /albums/compare` hanya mendapat `artist.artist_type`. Sumber datanya sudah ada di `source_ids`.
+- `GET /api/v1/groups` — parameter baru:
+  - `has_albums` (bool).
+  - `spotify_linked` (bool). `spotify_linked=false` adalah daftar grup yang belum tertaut ke Spotify.

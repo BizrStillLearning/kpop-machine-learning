@@ -55,6 +55,8 @@ class GroupListParams:
     generation: str | None = None
     group_category: str | None = None
     status: str | None = None
+    spotify_linked: bool | None = None
+    has_albums: bool | None = None
     sort_by: str = "name"
     order: str = "asc"
     page: int = 1
@@ -112,6 +114,12 @@ def list_groups(session: Session, params: GroupListParams) -> PaginatedGroups:
         filters.append(_generation_filter(params.generation))
     if params.group_category:
         filters.append(Artist.group_category == params.group_category)
+    if params.spotify_linked is not None:
+        sp = Artist.spotify_artist_id
+        filters.append(sp.is_not(None) if params.spotify_linked else sp.is_(None))
+    if params.has_albums is not None:
+        exists = select(Album.id).where(Album.artist_id == Artist.id).exists()
+        filters.append(exists if params.has_albums else ~exists)
     if params.status == "active":
         filters.append(Artist.ended.is_(False))
     elif params.status == "disbanded":

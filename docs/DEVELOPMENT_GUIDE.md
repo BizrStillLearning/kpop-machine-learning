@@ -135,7 +135,8 @@ npm run dev                                                       # http://local
 | `kpop link-spotify album|artist <UUID> <SPOTIFY_ID>` | Pemetaan manual ID Spotify yang sudah diverifikasi operator |
 | `kpop jobs list` / `kpop jobs run <job> [--dry-run]` | Daftar & eksekusi job terjadwal |
 | `kpop ingest catalog [--limit N] [--query Q]` | Impor grup K-pop + member dari MusicBrainz (default: tag `k-pop`, debut ≥ 2012, satu query per tahun) |
-| `kpop ingest musicbrainz --from-catalog` | Ingest album semua grup katalog (lama: 1 permintaan/detik, ±2 permintaan per *release group*) |
+| `kpop ingest albums [--artist-id <UUID>] [--limit N]` | **Katalog album** semua grup katalog + artwork Cover Art Archive (±1 jam untuk ±630 grup; satu *browse* berhalaman per grup) |
+| `kpop ingest musicbrainz --from-catalog` | Jalur lama per *release group* (jauh lebih lambat); gunakan `ingest albums` |
 | `kpop ingest spotify-catalog [--artist-id <UUID>]` | Tautkan artis/album/track katalog ke Spotify (ID & UPC saja) |
 
 ## 6. Testing & Kualitas
@@ -293,8 +294,8 @@ python -m venv .venv                                 # sekali saja
 **Initial data.** Repo tidak membawa *seed* data (tidak ada katalog bawaan). Data diisi dari sumber asli:
 ```powershell
 .\.venv\Scripts\kpop ingest catalog                                # ±12 menit, ±630 grup + member (MusicBrainz)
-.\.venv\Scripts\kpop ingest musicbrainz --artist-mbid <MBID>       # album satu grup (cepat)
-.\.venv\Scripts\kpop ingest musicbrainz --from-catalog             # album semua grup (berjam-jam)
+.\.venv\Scripts\kpop ingest albums                                 # album + artwork semua grup (±1 jam)
+.\.venv\Scripts\kpop ingest albums --artist-id <UUID>             # album satu grup (cepat)
 .\.venv\Scripts\kpop ingest spotify-catalog                        # butuh credential Spotify yang valid
 ```
 Semua perintah *idempotent* (aman diulang) dan tidak menghapus data. Data tersimpan di volume Docker, jadi tetap ada setelah restart. **Jangan** menjalankan `docker compose down -v`: opsi `-v` menghapus volume database.
@@ -370,11 +371,30 @@ Lakukan berurutan. Catat nomor langkah, URL, perilaku yang terlihat, dan screens
 | 9 | /groups | Ketik "zzzzzz" | "Grup tidak ditemukan" |
 | 10 | /groups | Klik "Berikutnya" | Halaman 2 tampil |
 | 11 | Klik kartu "NewJeans" atau "IVE" | — | Detail grup: nama, generasi, status, debut, member saat ini & mantan member |
-| 12 | Detail grup | Lihat kartu "Album" | Daftar album (IVE/NewJeans sudah di-*ingest*); grup lain: "Belum ada album" |
+| 12 | Detail grup | Lihat kartu "Album" | Grid album beserta artwork (atau "No cover" bila tidak ada artwork), jumlah album, dan link "Buka di Katalog Album" |
+| 12a | http://localhost:3001/albums | Ketik grup "ITZY", lalu pilih Tipe "EP" dan Tahun "2019" | Hanya EP ITZY tahun 2019; kosongkan filter → album dari banyak grup |
+| 12b | /albums | Klik nama grup pada kartu album | Membuka detail grup tersebut |
 | 13 | Detail grup | Klik "Buka di Spotify" / "Buka channel" / "MusicBrainz" | Tab baru ke halaman yang benar |
 | 14 | Detail grup | Lihat kartu "Video YouTube" | Pemberitahuan PENDING compliance (perilaku yang benar saat ini) |
 | 15 | http://localhost:3001/groups/00000000-0000-0000-0000-000000000000 | — | "Grup tidak ditemukan" |
-| 16 | /compare | Cari "IVE", pilih 2 album, bandingkan | Tabel perbandingan; nilai yang tidak tersedia bertuliskan "Data Tidak Tersedia" (bukan 0) |
+| 16 | /compare | Cari album dari dua grup berbeda (mis. "ITZY" lalu "aespa"), pilih, bandingkan | Tabel perbandingan; nilai yang tidak tersedia bertuliskan "Data Tidak Tersedia" (bukan 0) |
 | 17 | /rankings | — | Pemberitahuan ranking `BLOCKED` (keputusan PENDING) |
 | 18 | /predictions | — | Status model `UNAVAILABLE` (belum ada model yang disetujui) |
 | 19 | Hentikan backend (Ctrl+C), muat ulang /groups | — | Pesan error koneksi + tombol "Coba lagi"; nyalakan lagi backend lalu klik "Coba lagi" |
+
+## 11. Alur Data Grup → Album → Fitur
+
+```
+MusicBrainz search/lookup ──kpop ingest catalog──▶ artists (grup + member) + artist_memberships
+MusicBrainz release browse ─kpop ingest albums───▶ albums (+ songs, barcode, catalog_synced_at)
+Cover Art Archive flags (pada data rilis MB) ────▶ albums.cover_image_url (hanya bila front tersedia)
+Spotify Web API ───────────kpop ingest spotify-catalog▶ spotify_artist_id / spotify_album_id / cover Spotify
+                                     │
+            GET /api/v1/groups*, GET /api/v1/albums*, POST /albums/compare, /rankings, /predictions
+                                     │
+      /groups, /groups/[id], /albums (Katalog Album), /compare, /rankings, /predictions
+```
+
+- Tidak ada ID atau filter yang di-*hardcode*. Semua fitur membaca tabel yang sama. Pengujian manual sebelumnya hanya menampilkan IVE/NewJeans karena hanya dua grup itu yang album-nya pernah di-*ingest*.
+- Klasifikasi: album disimpan pada grup hanya bila grup adalah **artis utama** (kredit pertama) *release group*. Rilisan solo member atau kolaborasi yang hanya mencantumkan grup sebagai *featured* tidak dimasukkan.
+- Tes E2E terhadap stack yang sedang berjalan dan database asli: `.\.venv\Scripts\pytest tests/e2e -m e2e` (otomatis *skip* bila backend mati; *read-only*).

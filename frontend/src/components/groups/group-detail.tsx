@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { api } from "@/lib/api";
 import {
   formatDate,
@@ -8,10 +10,11 @@ import {
   GENERATION_LABEL,
   GROUP_CATEGORY_LABEL,
   GROUP_STATUS_LABEL,
-  RELEASE_TYPE_LABEL,
 } from "@/lib/format";
 import type { GroupDetail, GroupYouTubeResponse } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+
+import { AlbumCard } from "../albums/albums-catalog";
 
 import {
   AlbumCover,
@@ -68,7 +71,7 @@ export function GroupDetailView({ id }: { id: string }) {
         <MembersCard g={g} />
         <LinksCard g={g} />
       </div>
-      <AlbumsCard groupId={g.id} />
+      <AlbumsCard groupId={g.id} groupName={g.name} />
       <YouTubeCard groupId={g.id} />
     </div>
   );
@@ -207,33 +210,40 @@ function LinksCard({ g }: { g: GroupDetail }) {
   );
 }
 
-function AlbumsCard({ groupId }: { groupId: string }) {
+function AlbumsCard({ groupId, groupName }: { groupId: string; groupName: string }) {
   const albums = useApi(`group-albums:${groupId}`, (signal) =>
-    api.listAlbums({ artist_id: groupId, limit: 50, sort_by: "release_date" }, signal),
+    api.listAlbums({ artist_id: groupId, limit: 100, sort_by: "release_date" }, signal),
   );
   return (
     <Card className="p-4">
-      <h2 className="font-semibold text-slate-900">Album</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold text-slate-900">
+          Album{albums.data ? ` (${albums.data.total_items})` : ""}
+        </h2>
+        <Link
+          href={`/albums?artist_id=${groupId}&artist_name=${encodeURIComponent(groupName)}`}
+          className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline"
+        >
+          Buka di Katalog Album
+        </Link>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        Hanya rilisan dengan grup ini sebagai artis utama (album solo member tidak dicampur).
+      </p>
       {albums.status === "error" ? (
         <ErrorState message={albums.error.message} onRetry={albums.reload} />
       ) : !albums.data ? (
         <LoadingRows rows={3} label="Memuat album" />
       ) : albums.data.items.length === 0 ? (
         <EmptyState title="Belum ada album">
-          Album diambil terpisah: jalankan <code>kpop ingest musicbrainz --from-catalog</code>.
+          MusicBrainz belum memiliki album/EP resmi untuk grup ini, atau album belum di-ingest (
+          <code>kpop ingest albums</code>).
         </EmptyState>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {albums.data.items.map((a) => (
-            <li key={a.id} className="flex items-center gap-3">
-              <AlbumCover src={a.cover_image_url} title={a.title} size="sm" />
-              <div className="min-w-0 text-sm">
-                <p className="truncate font-medium text-slate-900">{a.title}</p>
-                <p className="text-slate-500">
-                  {(a.release_type && RELEASE_TYPE_LABEL[a.release_type]) ?? a.release_type ?? ""}
-                  {a.release_date ? ` · ${formatDate(a.release_date)}` : ""}
-                </p>
-              </div>
+            <li key={a.id}>
+              <AlbumCard album={a} />
             </li>
           ))}
         </ul>

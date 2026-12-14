@@ -53,6 +53,7 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | Stage 2 — Album Comparison | **Selesai**: pencarian, seleksi 2–4 album, `POST /api/v1/albums/compare`, tampilan tabel + grafik, URL dapat dibagikan |
 | Stage 2 — Top Albums This Month | **Halaman & API selesai; perhitungan ranking `BLOCKED`** sampai keputusan `PENDING` (*ties*, *min cohort*, metode Spotify) diambil |
 | Katalog Grup K-pop (Gen 3–5) | **Selesai (Desember 2026)**: impor dari MusicBrainz (628 grup, 1.594 artis member per 14 Des 2026), migrasi `0002`, `GET /api/v1/groups*`, halaman `/groups` & `/groups/[id]`. Cakupan dibatasi pada grup bertag `k-pop` di MusicBrainz — **bukan** jaminan katalog lengkap |
+| Katalog Album | **Selesai**: 1.706 album/EP dari 361 grup (MusicBrainz), artwork Cover Art Archive untuk 1.691 album, halaman `/albums` (cari, filter grup/tahun/tipe), album pada detail grup, dan Album Comparison lintas grup. 267 grup belum memiliki album/EP di MusicBrainz |
 | Spotify (katalog) | Kode selesai (tautan artis/album via ID & UPC saja). **Kredensial lokal ditolak Spotify (`invalid_client`)** — sinkronisasi Spotify belum pernah berhasil dijalankan |
 | YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy*. Tampilan live (tanpa penyimpanan) siap di balik `YOUTUBE_COMPLIANCE_APPROVED`; panggilan API nyata terverifikasi lewat `tests/live` |
 | Spotify `popularity`/`followers` | **Risiko**: dihapus dari Web API (changelog Feb 2026); disimpan `NULL` bila tidak tersedia |
@@ -77,7 +78,7 @@ cd ..\frontend; npm install; npm run dev -- -p 3001              # terminal 2
 
 Bila frontend memakai port selain 3000, origin-nya harus ada di `ALLOWED_ORIGINS`. Panduan lengkap mencakup database, troubleshooting, cara menghentikan aplikasi, dan checklist uji manual: [docs/DEVELOPMENT_GUIDE.md §10](docs/DEVELOPMENT_GUIDE.md).
 
-**Status fitur:** aktif — Direktori Grup K-pop (filter generasi/tipe + pencarian), Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
+**Status fitur:** aktif — Direktori Grup K-pop (filter generasi/tipe + pencarian), Katalog Album (`/albums`), Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
 Detail perintah, testing, dan variabel lingkungan: [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §4–§6 dan [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §3.
 
 ---

@@ -92,6 +92,9 @@ function query(params: Record<string, string | number | boolean | undefined | nu
 export interface ListAlbumsParams {
   search?: string;
   artist_id?: string;
+  artist?: string;
+  release_year?: number;
+  release_type?: "album" | "ep" | "single" | "other";
   page?: number;
   limit?: number;
   sort_by?: "release_date" | "spotify_popularity";

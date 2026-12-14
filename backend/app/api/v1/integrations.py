@@ -20,7 +20,13 @@ router = APIRouter(tags=["integrations"])
 
 #: Jobs that may be triggered over HTTP. YouTube and ranking jobs are deliberately excluded.
 SYNC_JOBS = frozenset(
-    {"catalog_sync", "spotify_catalog_sync", "musicbrainz_sync", "spotify_snapshot"}
+    {
+        "catalog_sync",
+        "album_catalog_sync",
+        "spotify_catalog_sync",
+        "musicbrainz_sync",
+        "spotify_snapshot",
+    }
 )
 
 

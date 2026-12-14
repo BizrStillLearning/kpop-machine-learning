@@ -65,6 +65,23 @@ def cmd_ingest_catalog(args: argparse.Namespace) -> int:
     return 0 if result.status.value != "failed" else 1
 
 
+def cmd_ingest_albums(args: argparse.Namespace) -> int:
+    from app.ingestion.album_catalog import AlbumCatalogIngestion
+    from app.integrations.musicbrainz import MusicBrainzClient
+
+    settings = get_settings()
+    client = MusicBrainzClient(settings)
+    try:
+        ids = [uuid.UUID(a) for a in args.artist_id] if args.artist_id else None
+        result = AlbumCatalogIngestion(client, make_session_factory(), settings.release_types).run(
+            ids, limit=args.limit
+        )
+    finally:
+        client.close()
+    _print(result.__dict__ | {"status": result.status.value})
+    return 0 if result.status.value != "failed" else 1
+
+
 def cmd_ingest_spotify_catalog(args: argparse.Namespace) -> int:
     from app.ingestion.spotify_catalog import SpotifyCatalogSync
     from app.integrations.spotify import SpotifyClient
@@ -153,6 +170,12 @@ def build_parser() -> argparse.ArgumentParser:
     cat.add_argument("--query", help="MusicBrainz artist search (default: k-pop groups 2012+)")
     cat.add_argument("--limit", type=int, help="Import at most N groups")
     cat.set_defaults(func=cmd_ingest_catalog)
+    alb = ingest.add_parser(
+        "albums", help="Album catalog (+ Cover Art Archive covers) for catalog groups"
+    )
+    alb.add_argument("--artist-id", action="append", help="Limit to artist UUID (repeatable)")
+    alb.add_argument("--limit", type=int, help="At most N groups (ordered by name)")
+    alb.set_defaults(func=cmd_ingest_albums)
     spc = ingest.add_parser(
         "spotify-catalog", help="Sync Spotify artist + album links for catalog artists"
     )
