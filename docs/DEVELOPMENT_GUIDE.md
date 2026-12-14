@@ -233,7 +233,7 @@ Status (tanpa *credential*): `GET /api/v1/integrations/status` → status per in
 
 ## 10. Panduan Lengkap Menjalankan Aplikasi Lokal (Windows 11)
 
-Diverifikasi 14 Desember 2026 di Windows 11 (PowerShell). Semua perintah dijalankan dari root repo kecuali disebutkan lain.
+Diverifikasi 15 Desember 2026 di Windows 11 (PowerShell). Ringkasan yang sama (Requirements → Troubleshooting) ada di [README.md](../README.md#menjalankan-aplikasi-secara-lokal-windows-11). Semua perintah dijalankan dari root repo kecuali disebutkan lain.
 
 ### 10.1 Prerequisites
 | Software | Versi minimum | Versi yang diverifikasi | Catatan |
@@ -251,7 +251,7 @@ PostgreSQL **tidak** perlu dipasang native: container `kpop-postgres` memakai po
    ```dotenv
    APP_ENV=local
    DATABASE_URL=postgresql+psycopg://kpop:kpop_local_password@localhost:5433/kpop
-   ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
+   ALLOWED_ORIGINS=http://localhost:3000
    MUSICBRAINZ_USER_AGENT=KpopML/0.5 ( kontak-anda )
    SPOTIFY_CLIENT_ID=
    SPOTIFY_CLIENT_SECRET=
@@ -266,7 +266,7 @@ PostgreSQL **tidak** perlu dipasang native: container `kpop-postgres` memakai po
 | Variabel | Nilai lokal | Wajib? |
 | :--- | :--- | :--- |
 | `DATABASE_URL` | `postgresql+psycopg://kpop:kpop_local_password@localhost:5433/kpop` (default) | tidak (default sudah benar) |
-| `ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:3001` | ya bila frontend tidak di port 3000 |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` (default) | hanya bila frontend dijalankan di port lain |
 | `MUSICBRAINZ_USER_AGENT` | `NamaApp/versi ( kontak )` | untuk impor katalog/album |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | dari Spotify Dashboard | untuk sinkronisasi Spotify |
 | `YOUTUBE_API_KEY` | dari Google Cloud | untuk tes API YouTube (fitur tampilan tetap PENDING) |
@@ -287,8 +287,8 @@ cd backend
 python -m venv .venv                                 # sekali saja
 .\.venv\Scripts\pip install -e ".[dev]"              # sekali saja / setelah dependency berubah
 .\.venv\Scripts\pip install -e ..\ml                 # opsional (runtime prediksi Stage 4)
-.\.venv\Scripts\alembic upgrade head                 # migrasi (head = 0002)
-.\.venv\Scripts\alembic current                      # harus "0002 (head)"
+.\.venv\Scripts\alembic upgrade head                 # migrasi (head = 0003)
+.\.venv\Scripts\alembic current                      # harus "0003 (head)"
 .\.venv\Scripts\kpop db-check                        # {"database": "ok"}
 ```
 **Initial data.** Repo tidak membawa *seed* data (tidak ada katalog bawaan). Data diisi dari sumber asli:
@@ -311,8 +311,8 @@ cd backend
 **Frontend (terminal 2)**
 ```powershell
 cd frontend
-npm install                 # sekali saja
-npm run dev -- -p 3001      # atau tanpa "-p 3001" bila port 3000 kosong
+npm ci                      # sekali saja (sesuai package-lock.json)
+npm run dev                 # http://localhost:3000; berhenti dengan error bila port 3000 sudah dipakai
 ```
 **Scheduler / background worker:** tidak ada proses worker permanen. Job dijalankan *on-demand* lewat `kpop jobs run <job>` atau cron (lihat [DEPLOYMENT.md §3.3](DEPLOYMENT.md)). Untuk penggunaan lokal, worker tidak perlu dijalankan.
 
@@ -322,7 +322,7 @@ npm run dev -- -p 3001      # atau tanpa "-p 3001" bila port 3000 kosong
 1. Buka Docker Desktop dan tunggu sampai berstatus *running*.
 2. Jalankan `docker compose -f infra/docker-compose.yml up -d` dari root repo. Data tidak hilang karena tersimpan di volume Docker.
 3. Terminal 1: `cd backend; .\.venv\Scripts\uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`
-4. Terminal 2: `cd frontend; npm run dev -- -p 3001`
+4. Terminal 2: `cd frontend; npm run dev`
 5. Tidak perlu `pip install`, `npm install`, migrasi, atau impor ulang, kecuali dependency atau migrasi berubah setelah `git pull`. Dalam kasus itu jalankan `pip install -e ".[dev]"`, `npm install`, dan `alembic upgrade head`.
 
 **Menghentikan aplikasi:**
@@ -332,8 +332,9 @@ npm run dev -- -p 3001      # atau tanpa "-p 3001" bila port 3000 kosong
 ### 10.5 Local URLs
 | Layanan | URL |
 | :--- | :--- |
-| Frontend | http://localhost:3001 (atau http://localhost:3000 bila port itu yang dipakai) |
-| Direktori grup | http://localhost:3001/groups |
+| Frontend | http://localhost:3000 |
+| Direktori grup | http://localhost:3000/groups |
+| Katalog album | http://localhost:3000/albums |
 | Backend API | http://localhost:8000/api/v1 |
 | API documentation (Swagger) | http://localhost:8000/docs |
 | Health check | http://localhost:8000/api/v1/health |
@@ -345,7 +346,7 @@ npm run dev -- -p 3001      # atau tanpa "-p 3001" bila port 3000 kosong
 | :--- | :--- |
 | `error during connect ... dockerDesktopLinuxEngine` | Docker Desktop belum berjalan. Buka Docker Desktop, tunggu status *running*, lalu ulangi `docker compose ... up -d`. Bila muncul `Internal Server Error` saat menarik image, tunggu 30–60 detik lalu ulangi |
 | `kpop db-check` → `unavailable` / `connection refused` | Container mati (`docker ps`), port bukan 5433, atau `DATABASE_URL` salah. Periksa `docker logs kpop-postgres` |
-| Port sudah dipakai (`address already in use`, Next.js pindah port) | Cek pemakai port: `netstat -ano \| findstr :8000` lalu `Get-Process -Id <PID>`. Jalankan frontend di port lain (`npm run dev -- -p 3001`) dan tambahkan origin itu ke `ALLOWED_ORIGINS`. Next.js juga menolak instance kedua di folder yang sama ("Another next dev server is already running"): hentikan instance lama terlebih dulu |
+| Port sudah dipakai (`Port 3000 is already in use by another program`, `address already in use`) | Cek pemakai port: `netstat -ano \| findstr :3000` (atau `:8000`) lalu `Get-Process -Id <PID>`. Tutup program itu dengan cara normalnya. Bila tidak bisa, jalankan frontend sementara di port lain (`npx next dev -p 3002`) dan tambahkan origin itu ke `ALLOWED_ORIGINS`. `npm run dev` sengaja tidak pindah port otomatis. Next.js juga menolak instance kedua di folder yang sama ("Another next dev server is already running"): hentikan instance lama terlebih dulu |
 | Missing environment variables | `MUSICBRAINZ_USER_AGENT is required` → isi di `.env`. `SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET are required` → isi credential. Cek dengan perintah di §10.2. Baris `KEY=` (kosong) dianggap tidak diisi |
 | Dependency installation error | Pastikan Python ≥ 3.11 (`python --version`) dan venv aktif via path `.\.venv\Scripts\...`. Ulangi `pip install -e ".[dev]"`. Frontend: hapus `node_modules` lalu `npm install`. Gunakan Node ≥ 20 |
 | Spotify `400 invalid_client` | Client ID/Secret salah, sudah di-*rotate*, atau app dihapus. Buka Spotify Developer Dashboard → app → *Settings* → salin Client ID dan *View client secret* (atau *Rotate*), lalu perbarui `.env` dan restart backend. Verifikasi dengan `.\.venv\Scripts\pytest tests/live -m live` |
@@ -363,8 +364,8 @@ Lakukan berurutan. Catat nomor langkah, URL, perilaku yang terlihat, dan screens
 | 1 | http://localhost:8000/api/v1/health | — | `"status": "ok"`, `database.status = "ok"` |
 | 2 | http://localhost:8000/docs | Buka `GET /api/v1/groups` → *Try it out* → *Execute* | 200, `total_items` > 0 |
 | 3 | http://localhost:8000/api/v1/integrations/status | — | Status per integrasi, jumlah grup ±628, **tidak** ada nilai credential |
-| 4 | http://localhost:3001 | Tekan F12 → tab *Console* | Beranda tampil, status sistem "ok", tidak ada error merah |
-| 5 | http://localhost:3001/groups | Tunggu daftar | Kartu grup tampil, teks "N grup ditemukan", catatan sumber MusicBrainz |
+| 4 | http://localhost:3000 | Tekan F12 → tab *Console* | Beranda tampil, status sistem "ok", tidak ada error merah |
+| 5 | http://localhost:3000/groups | Tunggu daftar | Kartu grup tampil, teks "N grup ditemukan", catatan sumber MusicBrainz |
 | 6 | /groups | Pilih Generasi "Gen 4" | Semua kartu berlabel "Gen 4", jumlah berubah |
 | 7 | /groups | Pilih Tipe "Boy group" | Kartu berlabel "Boy group" saja |
 | 8 | /groups | Kosongkan filter, ketik "TWICE" | Muncul TWICE. Ketik juga nama alternatif (mis. Hangul) |
@@ -372,11 +373,11 @@ Lakukan berurutan. Catat nomor langkah, URL, perilaku yang terlihat, dan screens
 | 10 | /groups | Klik "Berikutnya" | Halaman 2 tampil |
 | 11 | Klik kartu "NewJeans" atau "IVE" | — | Detail grup: nama, generasi, status, debut, member saat ini & mantan member |
 | 12 | Detail grup | Lihat kartu "Album" | Grid album beserta artwork (atau "No cover" bila tidak ada artwork), jumlah album, dan link "Buka di Katalog Album" |
-| 12a | http://localhost:3001/albums | Ketik grup "ITZY", lalu pilih Tipe "EP" dan Tahun "2019" | Hanya EP ITZY tahun 2019; kosongkan filter → album dari banyak grup |
+| 12a | http://localhost:3000/albums | Ketik grup "ITZY", lalu pilih Tipe "EP" dan Tahun "2019" | Hanya EP ITZY tahun 2019; kosongkan filter → album dari banyak grup |
 | 12b | /albums | Klik nama grup pada kartu album | Membuka detail grup tersebut |
 | 13 | Detail grup | Klik "Buka di Spotify" / "Buka channel" / "MusicBrainz" | Tab baru ke halaman yang benar |
 | 14 | Detail grup | Lihat kartu "Video YouTube" | Pemberitahuan PENDING compliance (perilaku yang benar saat ini) |
-| 15 | http://localhost:3001/groups/00000000-0000-0000-0000-000000000000 | — | "Grup tidak ditemukan" |
+| 15 | http://localhost:3000/groups/00000000-0000-0000-0000-000000000000 | — | "Grup tidak ditemukan" |
 | 16 | /compare | Cari album dari dua grup berbeda (mis. "ITZY" lalu "aespa"), pilih, bandingkan | Tabel perbandingan; nilai yang tidak tersedia bertuliskan "Data Tidak Tersedia" (bukan 0) |
 | 17 | /rankings | — | Pemberitahuan ranking `BLOCKED` (keputusan PENDING) |
 | 18 | /predictions | — | Status model `UNAVAILABLE` (belum ada model yang disetujui) |

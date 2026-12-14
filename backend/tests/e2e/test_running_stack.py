@@ -1,7 +1,7 @@
 """End-to-end checks against the RUNNING local stack and its REAL database (no mocks).
 
 Run with backend (and optionally frontend) up: `pytest tests/e2e -m e2e`.
-URLs: E2E_API_URL (default http://127.0.0.1:8000), E2E_WEB_URL (default http://localhost:3001).
+URLs: E2E_API_URL (default http://127.0.0.1:8000), E2E_WEB_URL (default http://localhost:3000).
 Skipped automatically when the backend is not reachable. Read-only: nothing is written.
 """
 
@@ -16,7 +16,7 @@ import pytest
 pytestmark = pytest.mark.e2e
 
 API = os.environ.get("E2E_API_URL", "http://127.0.0.1:8000").rstrip("/") + "/api/v1"
-WEB = os.environ.get("E2E_WEB_URL", "http://localhost:3001").rstrip("/")
+WEB = os.environ.get("E2E_WEB_URL", "http://localhost:3000").rstrip("/")
 
 
 def _get(path: str, **params: Any) -> Any:

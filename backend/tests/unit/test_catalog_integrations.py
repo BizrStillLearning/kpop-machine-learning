@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from app.core.errors import ConfigurationError, IntegrationDisabledError, QuotaExceededError
+from app.db.models import Artist
 from app.ingestion import normalize as nz
 from app.ingestion.catalog_pipeline import (
     CatalogImport,
@@ -22,7 +23,6 @@ from app.integrations.youtube import QuotaBudget, YouTubeClient, next_quota_rese
 from app.schemas.external.musicbrainz import MBArtist
 from app.services.groups import generation_for
 from app.services.youtube_live import group_youtube
-from app.db.models import Artist
 from tests.conftest import make_settings
 from tests.helpers import Recorder, mbid, no_sleep, spid
 
