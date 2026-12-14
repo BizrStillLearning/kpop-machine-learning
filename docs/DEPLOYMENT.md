@@ -100,3 +100,21 @@ Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog
 | `PROMOTION_GATE_NOT_PASSED` | Model tidak mengalahkan kedua baseline; tidak boleh dilayani. |
 | `LIBRARY_VERSION_MISMATCH` | Samakan versi scikit-learn dengan metadata. |
 | `CHECKSUM_MISMATCH`, `LOAD_FAILED` | File rusak/berubah setelah training — salin ulang artefak asli. |
+
+## 5. Lingkungan Lokal & Prasyarat Operasional
+
+Belum ada deployment *production*. Langkah menjalankan lokal (Windows 11), daftar URL, troubleshooting, dan checklist uji manual ada di [DEVELOPMENT_GUIDE.md §10](DEVELOPMENT_GUIDE.md).
+
+| Aspek | Lokal (terverifikasi 14 Des 2026) | Production (`PENDING` provider) |
+| :--- | :--- | :--- |
+| Runtime | Python 3.13 (min 3.11), Node 24 (min 20), Docker Desktop | Sama; PostgreSQL terkelola 16+ |
+| Database | `kpop-postgres` (Docker) di `localhost:5433` | `DATABASE_URL` dengan `sslmode=require` |
+| Migrasi | `alembic upgrade head` (head `0002`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
+| Data awal | `kpop ingest catalog` (MusicBrainz); tidak ada seed bawaan | Job `catalog_sync` terjadwal |
+| Secret | `.env` di root repo (gitignored) | *Secret manager* provider; jangan di image/repo |
+| Frontend → backend | `NEXT_PUBLIC_API_BASE_URL` + `ALLOWED_ORIGINS` harus cocok | Sama, dengan domain HTTPS |
+
+**Error integrasi yang perlu dipantau:**
+- Spotify `400 invalid_client`: credential salah atau sudah di-*rotate*; perbarui secret lalu restart.
+- YouTube `QUOTA_EXCEEDED`: tunggu reset pada tengah malam waktu Pasifik.
+- MusicBrainz `503`: server sibuk; sudah di-retry otomatis.

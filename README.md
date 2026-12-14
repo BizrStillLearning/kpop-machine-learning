@@ -59,14 +59,23 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | Stage 3 — ML Research | **Dimulai (branch `stage-3-ml-research`)**: audit ulang dataset → **`NO-GO`** (tidak ada data penjualan berlisensi); pipeline riset offline `ml/` selesai & diuji; **tidak ada model terlatih** |
 | Stage 4 — ML Integration | **Integrasi selesai, prediksi `UNAVAILABLE`**: `GET /api/v1/models/active`, `POST /api/v1/predictions/sales`, halaman `/predictions`, loader artefak dengan validasi gate/checksum/versi. **Tidak ada model** yang dapat dilayani karena Phase 3 tidak menghasilkan artefak (dataset `NO-GO`) |
 
-### Quick Start
-```bash
-docker compose -f infra/docker-compose.yml up -d
-cd backend && python -m venv .venv && .venv/Scripts/pip install -e ".[dev]" && .venv/Scripts/alembic upgrade head
-.venv/Scripts/pip install -e ../ml   # opsional: runtime prediksi Stage 4
-.venv/Scripts/uvicorn app.main:app --port 8000
-cd ../frontend && npm install && npm run dev
+### Quick Start (Windows 11, PowerShell)
+**Prerequisites:** Python ≥ 3.11, Node.js ≥ 20, Docker Desktop. **Env:** buat `.env` di root repo dari template di [DEVELOPMENT_GUIDE §10.2](docs/DEVELOPMENT_GUIDE.md). `.env.example` tidak ikut repo. Credential hanya disimpan di `.env`, yang di-gitignore.
+```powershell
+docker compose -f infra/docker-compose.yml up -d                 # PostgreSQL 16 di localhost:5433
+cd backend; python -m venv .venv; .\.venv\Scripts\pip install -e ".[dev]"; .\.venv\Scripts\alembic upgrade head
+.\.venv\Scripts\kpop ingest catalog                              # data awal grup K-pop (±12 menit, sekali)
+.\.venv\Scripts\uvicorn app.main:app --port 8000                   # terminal 1
+cd ..\frontend; npm install; npm run dev -- -p 3001              # terminal 2
 ```
+| URL | Fungsi |
+| :--- | :--- |
+| http://localhost:3001 | Frontend (`/groups` = direktori grup) |
+| http://localhost:8000/docs | API documentation |
+| http://localhost:8000/api/v1/health | Health check |
+| http://localhost:8000/api/v1/integrations/status | Status Spotify/YouTube/katalog (tanpa credential) |
+
+Bila frontend memakai port selain 3000, origin-nya harus ada di `ALLOWED_ORIGINS`. Panduan lengkap mencakup database, troubleshooting, cara menghentikan aplikasi, dan checklist uji manual: [docs/DEVELOPMENT_GUIDE.md §10](docs/DEVELOPMENT_GUIDE.md).
 
 **Status fitur:** aktif — Direktori Grup K-pop (filter generasi/tipe + pencarian), Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
 Detail perintah, testing, dan variabel lingkungan: [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §4–§6 dan [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §3.
