@@ -222,3 +222,169 @@ class MonthlyRankingResponse(BaseModel):
     availability: RankingAvailability
     main_ranking: RankingPage
     partial_ranking: RankingPage | None
+
+
+# -- groups (K-pop catalog) --------------------------------------------------------------------
+GENERATION_NOTE = (
+    "Generation is an industry convention, not an official classification. It is derived from "
+    "the debut year recorded in MusicBrainz: Gen 3 = 2012–2017, Gen 4 = 2018–2022, "
+    "Gen 5 = 2023 onward."
+)
+CATALOG_SOURCE_NOTE = (
+    "Catalog data comes from MusicBrainz (community-maintained, CC0). Fields that MusicBrainz "
+    "does not hold are null. Coverage is limited to groups tagged 'k-pop' there; the catalog is "
+    "not guaranteed to be complete."
+)
+YOUTUBE_CHANNEL_NOTE = (
+    "The channel link comes from a MusicBrainz URL relation (editor-curated). It has not been "
+    "verified by YouTube as an official artist channel."
+)
+
+Generation = Literal["gen3", "gen4", "gen5"]
+GroupCategoryOut = Literal["boy_group", "girl_group", "coed_group"]
+
+
+class GroupSummary(BaseModel):
+    id: uuid.UUID
+    name: str
+    aliases: list[str]
+    generation: Generation | None
+    group_category: GroupCategoryOut | None = Field(
+        description="From the MusicBrainz disambiguation text only; null when not stated."
+    )
+    debut_year: int | None
+    country: str | None
+    agency_name: str | None = Field(
+        description="Earliest active MusicBrainz 'recording contract' label (agency proxy)."
+    )
+    status: Literal["active", "disbanded", "unknown"]
+    image_url: str | None
+    current_member_count: int
+    spotify_artist_id: str | None
+    youtube_channel_id: str | None
+
+
+class PaginatedGroups(BaseModel):
+    page: int
+    limit: int
+    total_items: int
+    total_pages: int
+    items: list[GroupSummary]
+    generation_note: str = GENERATION_NOTE
+    source_note: str = CATALOG_SOURCE_NOTE
+
+
+class GroupMember(BaseModel):
+    artist_id: uuid.UUID
+    name: str = Field(description="Name as recorded in MusicBrainz (usually the stage name).")
+    musicbrainz_id: str | None
+    begin: str | None
+    end: str | None
+    membership_status: Literal["current", "former"]
+    attributes: list[str]
+
+
+class SpotifyArtistLink(BaseModel):
+    artist_id: str
+    url: str
+    image_url: str | None
+    synced_at: datetime | None
+
+
+class YouTubeChannelLink(BaseModel):
+    channel_id: str
+    url: str
+    source: Literal["musicbrainz_url_relation"] = "musicbrainz_url_relation"
+    verification: Literal["MUSICBRAINZ_LINKED"] = "MUSICBRAINZ_LINKED"
+    note: str = YOUTUBE_CHANNEL_NOTE
+
+
+class GroupSources(BaseModel):
+    catalog: Literal["musicbrainz"] = "musicbrainz"
+    musicbrainz_url: str | None
+    official_url: str | None
+    catalog_synced_at: datetime | None
+
+
+class GroupDetail(GroupSummary):
+    disambiguation: str | None
+    debut_date: date | None
+    members: list[GroupMember]
+    album_count: int
+    spotify: SpotifyArtistLink | None
+    youtube: YouTubeChannelLink | None
+    sources: GroupSources
+    updated_at: datetime
+    generation_note: str = GENERATION_NOTE
+    source_note: str = CATALOG_SOURCE_NOTE
+
+
+class YouTubeVideoOut(BaseModel):
+    video_id: str
+    title: str | None
+    published_at: str | None
+    thumbnail_url: str | None
+    url: str
+    view_count: int | None
+    like_count: int | None
+    comment_count: int | None
+
+
+class GroupYouTubeResponse(BaseModel):
+    status: Literal[
+        "DISABLED_PENDING_COMPLIANCE",
+        "NOT_CONFIGURED",
+        "NO_CHANNEL",
+        "CHANNEL_NOT_FOUND",
+        "QUOTA_EXCEEDED",
+        "UNAVAILABLE",
+        "OK",
+    ]
+    channel: YouTubeChannelLink | None
+    channel_title: str | None = None
+    videos: list[YouTubeVideoOut] = Field(default_factory=list)
+    videos_note: str = (
+        "Latest uploads of the linked channel. Not every upload is an official music video. "
+        "Counts are cumulative lifetime values shown live from the YouTube Data API; they are "
+        "not stored, scored or ranked."
+    )
+    fetched_at: datetime | None = None
+    cached_until: datetime | None = None
+    disclaimer: str = YOUTUBE_DISCLAIMER
+    attribution: str = "Data from YouTube Data API v3"
+
+
+# -- integrations ------------------------------------------------------------------------------
+class IntegrationState(BaseModel):
+    status: str
+    configured: bool
+    last_successful_sync_at: datetime | None
+    notes: list[str] = Field(default_factory=list)
+
+
+class CatalogCoverage(BaseModel):
+    groups: int
+    groups_by_generation: dict[str, int]
+    groups_by_category: dict[str, int]
+    members: int
+    groups_with_spotify_id: int
+    groups_with_youtube_channel: int
+    albums: int
+    albums_with_spotify_id: int
+
+
+class IntegrationStatusResponse(BaseModel):
+    musicbrainz: IntegrationState
+    spotify: IntegrationState
+    youtube: IntegrationState
+    youtube_quota: dict[str, Any] | None
+    catalog: CatalogCoverage
+    sync_endpoint_enabled: bool
+    pending: list[str]
+    checked_at: datetime
+
+
+class SyncJobAccepted(BaseModel):
+    job: str
+    status: Literal["accepted"] = "accepted"
+    note: str = "The job runs in the background; check GET /api/v1/integrations/status."

@@ -27,20 +27,52 @@ def cmd_db_check(_: argparse.Namespace) -> int:
 def cmd_ingest_musicbrainz(args: argparse.Namespace) -> int:
     from app.ingestion.musicbrainz_pipeline import MusicBrainzIngestion
     from app.integrations.musicbrainz import MusicBrainzClient
-    from app.jobs.runner import read_watchlist
+    from app.jobs.runner import catalog_group_mbids, read_watchlist
 
     settings = get_settings()
     mbids = list(args.artist_mbid or [])
     if args.from_watchlist:
         mbids += read_watchlist(settings.watchlist_path)
+    if args.from_catalog:
+        mbids += catalog_group_mbids(make_session_factory())
     if not mbids:
-        print("No artist MBIDs given (use --artist-mbid or --from-watchlist).", file=sys.stderr)
+        print(
+            "No artist MBIDs given (use --artist-mbid, --from-watchlist or --from-catalog).",
+            file=sys.stderr,
+        )
         return 2
     client = MusicBrainzClient(settings)
     try:
         result = MusicBrainzIngestion(client, make_session_factory(), settings.release_types).run(
             mbids
         )
+    finally:
+        client.close()
+    _print(result.__dict__ | {"status": result.status.value})
+    return 0 if result.status.value != "failed" else 1
+
+
+def cmd_ingest_catalog(args: argparse.Namespace) -> int:
+    from app.ingestion.catalog_pipeline import CatalogImport
+    from app.integrations.musicbrainz import MusicBrainzClient
+
+    client = MusicBrainzClient(get_settings())
+    try:
+        result = CatalogImport(client, make_session_factory()).run(args.query, limit=args.limit)
+    finally:
+        client.close()
+    _print(result.__dict__ | {"status": result.status.value})
+    return 0 if result.status.value != "failed" else 1
+
+
+def cmd_ingest_spotify_catalog(args: argparse.Namespace) -> int:
+    from app.ingestion.spotify_catalog import SpotifyCatalogSync
+    from app.integrations.spotify import SpotifyClient
+
+    client = SpotifyClient(get_settings())
+    try:
+        ids = [uuid.UUID(a) for a in args.artist_id] if args.artist_id else None
+        result = SpotifyCatalogSync(client, make_session_factory()).run(ids)
     finally:
         client.close()
     _print(result.__dict__ | {"status": result.status.value})
@@ -113,7 +145,19 @@ def build_parser() -> argparse.ArgumentParser:
     mb = ingest.add_parser("musicbrainz", help="Ingest artists + release groups from MusicBrainz")
     mb.add_argument("--artist-mbid", action="append", help="MusicBrainz artist MBID (repeatable)")
     mb.add_argument("--from-watchlist", action="store_true", help="Also read WATCHLIST_PATH")
+    mb.add_argument(
+        "--from-catalog", action="store_true", help="Also every group imported by `ingest catalog`"
+    )
     mb.set_defaults(func=cmd_ingest_musicbrainz)
+    cat = ingest.add_parser("catalog", help="Import K-pop groups + members from MusicBrainz")
+    cat.add_argument("--query", help="MusicBrainz artist search (default: k-pop groups 2012+)")
+    cat.add_argument("--limit", type=int, help="Import at most N groups")
+    cat.set_defaults(func=cmd_ingest_catalog)
+    spc = ingest.add_parser(
+        "spotify-catalog", help="Sync Spotify artist + album links for catalog artists"
+    )
+    spc.add_argument("--artist-id", action="append", help="Limit to artist UUID (repeatable)")
+    spc.set_defaults(func=cmd_ingest_spotify_catalog)
     sp = ingest.add_parser("spotify-snapshot", help="Snapshot Spotify metrics for linked albums")
     sp.add_argument("--album-id", action="append", help="Limit to album UUID (repeatable)")
     sp.set_defaults(func=cmd_ingest_spotify)

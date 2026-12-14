@@ -55,6 +55,12 @@ class ScoreType(StrEnum):
     PARTIAL_SCORE = "PARTIAL_SCORE"
 
 
+class GroupCategory(StrEnum):
+    BOY_GROUP = "boy_group"
+    GIRL_GROUP = "girl_group"
+    COED_GROUP = "coed_group"
+
+
 class ChartSource(StrEnum):
     HANTEO = "hanteo"
     CIRCLE = "circle"

@@ -104,6 +104,7 @@ def normalize_album(group: MBReleaseGroup, release: MBRelease) -> NormalizedAlbu
         track_count=track_count,
         spotify_album_id=_spotify_from_relations(release.relations, "album"),
         tracks=tuple(tracks),
+        barcode=nz.normalize_barcode(release.barcode),
     )
 
 

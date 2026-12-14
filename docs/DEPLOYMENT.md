@@ -48,8 +48,11 @@ Provider konkret **belum dikunci** sebelum evaluasi biaya, batas penggunaan (*fr
 | `MUSICBRAINZ_USER_AGENT` | untuk ingestion MB | Format `App/versi ( kontak )` |
 | `MUSICBRAINZ_MIN_INTERVAL_SECONDS`, `MUSICBRAINZ_RELEASE_TYPES` | tidak | Default `1.0` (minimum) & `album,ep` |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | untuk ingestion Spotify | *Secret* |
-| `YOUTUBE_API_KEY` | tidak | *Secret*; tidak digunakan selama compliance `PENDING` |
+| `YOUTUBE_API_KEY` | tidak | *Secret*; tidak digunakan aplikasi selama compliance `PENDING` (hanya tes `tests/live` yang memakainya) |
 | `YOUTUBE_COMPLIANCE_APPROVED` | tidak | Default `false`; **jangan** diubah tanpa persetujuan tertulis |
+| `YOUTUBE_DAILY_QUOTA_UNITS` | tidak | Default `2000`; batas unit/hari lokal (per proses) di bawah kuota default Google 10.000 |
+| `YOUTUBE_CACHE_TTL_SECONDS` | tidak | Default `3600` (60–86400); cache in-memory tampilan YouTube live |
+| `SYNC_API_TOKEN` | tidak | *Secret*; token Bearer untuk `POST /api/v1/sync/jobs/{name}`. Kosong = endpoint sinkronisasi nonaktif |
 | `SCHEDULER_ENABLED_JOBS` | tidak | Mis. `musicbrainz_sync,spotify_snapshot` |
 | `WATCHLIST_PATH` | tidak | File MBID artis yang dipantau |
 | `RATE_LIMIT_PER_MINUTE` | tidak | Default `120`; limiter per proses (multi-instance butuh solusi terpusat) |
@@ -65,11 +68,13 @@ Provider konkret **belum dikunci** sebelum evaluasi biaya, batas penggunaan (*fr
 Cron (GitHub Actions atau PaaS Cron — `PENDING`) cukup memanggil:
 ```bash
 alembic upgrade head            # saat rilis
+kpop jobs run catalog_sync            # mis. mingguan: grup K-pop + member (MusicBrainz, ±12 menit)
+kpop jobs run spotify_catalog_sync    # setelah catalog_sync: tautan Spotify (butuh kredensial)
 kpop jobs run musicbrainz_sync  # mis. harian
 kpop jobs run spotify_snapshot  # harian
 kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
 ```
-Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`. **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**
+Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`. **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**
 
 ---
 
@@ -95,3 +100,21 @@ Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job Yo
 | `PROMOTION_GATE_NOT_PASSED` | Model tidak mengalahkan kedua baseline; tidak boleh dilayani. |
 | `LIBRARY_VERSION_MISMATCH` | Samakan versi scikit-learn dengan metadata. |
 | `CHECKSUM_MISMATCH`, `LOAD_FAILED` | File rusak/berubah setelah training — salin ulang artefak asli. |
+
+## 5. Lingkungan Lokal & Prasyarat Operasional
+
+Belum ada deployment *production*. Langkah menjalankan lokal (Windows 11), daftar URL, troubleshooting, dan checklist uji manual ada di [DEVELOPMENT_GUIDE.md §10](DEVELOPMENT_GUIDE.md).
+
+| Aspek | Lokal (terverifikasi 14 Des 2026) | Production (`PENDING` provider) |
+| :--- | :--- | :--- |
+| Runtime | Python 3.13 (min 3.11), Node 24 (min 20), Docker Desktop | Sama; PostgreSQL terkelola 16+ |
+| Database | `kpop-postgres` (Docker) di `localhost:5433` | `DATABASE_URL` dengan `sslmode=require` |
+| Migrasi | `alembic upgrade head` (head `0002`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
+| Data awal | `kpop ingest catalog` (MusicBrainz); tidak ada seed bawaan | Job `catalog_sync` terjadwal |
+| Secret | `.env` di root repo (gitignored) | *Secret manager* provider; jangan di image/repo |
+| Frontend → backend | `NEXT_PUBLIC_API_BASE_URL` + `ALLOWED_ORIGINS` harus cocok | Sama, dengan domain HTTPS |
+
+**Error integrasi yang perlu dipantau:**
+- Spotify `400 invalid_client`: credential salah atau sudah di-*rotate*; perbarui secret lalu restart.
+- YouTube `QUOTA_EXCEEDED`: tunggu reset pada tengah malam waktu Pasifik.
+- MusicBrainz `503`: server sibuk; sudah di-retry otomatis.

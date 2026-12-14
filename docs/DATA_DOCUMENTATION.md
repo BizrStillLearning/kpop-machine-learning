@@ -138,3 +138,40 @@ Semua kandidat di §2 dievaluasi ulang; tidak ada status yang dinaikkan tanpa bu
 3. **Reformulasi target** (mis. memprediksi peringkat/eksistensi di chart, atau target bulan kalender) — mengubah definisi produk `CONFIRMED`, sehingga butuh keputusan eksplisit; tidak dilakukan.
 
 Begitu dataset berlisensi tersedia, data dimasukkan melalui `ml/` dengan manifest lisensi (lihat [MODEL_TRAINING.md](MODEL_TRAINING.md) §6); tabel `sales_observations` (Stage 1) dapat diekspor lalu diubah menjadi target lewat `kpop-ml build-targets`.
+
+## 8. Katalog Grup K-pop & Data Platform (14 Desember 2026)
+
+### 8.1 Sumber & metode
+| Data | Sumber | Metode | Catatan verifikasi |
+| :--- | :--- | :--- | :--- |
+| Grup (nama, alias, negara, tanggal/tahun debut, status bubar) | MusicBrainz (CC0, komunitas) | *Search* `type:group AND tag:"k-pop"` per tahun debut 2012–sekarang, lalu *lookup* per grup (`aliases+artist-rels+label-rels+url-rels`) | Data komunitas, bukan data resmi agensi. `source` + `catalog_synced_at` disimpan |
+| Tipe grup (boy/girl/co-ed) | Teks *disambiguation* MusicBrainz | Hanya bila tertulis eksplisit | 350 dari 628 grup tidak menyebut tipe → `NULL` ("Tipe belum terverifikasi"), tidak ditebak |
+| Agensi | Relasi label "recording contract" aktif paling awal | Proksi | Label rekaman ≠ selalu agensi manajemen |
+| Member | Relasi "member of band" | Nama sesuai MusicBrainz (umumnya nama panggung), periode, atribut (`original`, dsb.) | **Nama asli & posisi tidak diambil** (tidak tersedia dari relasi ini) |
+| Situs resmi / Spotify ID / channel YouTube | Relasi URL MusicBrainz (non-*ended*) | Hanya URL `/channel/UC…` (handle `@…` tidak di-*resolve*) | Channel = `MUSICBRAINZ_LINKED`, bukan verifikasi YouTube. Sebagian grup sub-unit berbagi channel (mis. channel agensi) |
+| Generasi | Turunan `debut_year` | Gen 3 2012–2017, Gen 4 2018–2022, Gen 5 2023+ | Konvensi industri, bukan fakta absolut |
+
+### 8.2 Cakupan aktual (impor 14 Desember 2026, `run_id 4de56d06…`, 628 diproses / 0 gagal)
+| Metrik | Nilai |
+| :--- | ---: |
+| Grup | 628 (Gen 3: 192, Gen 4: 239, Gen 5: 197) |
+| Tipe | girl 204, boy 73, co-ed 1, tidak diketahui 350 |
+| Status | aktif 430, bubar 198 |
+| Artis member (unik) | 1.594 (1.113 dengan keanggotaan aktif); 2.115 relasi keanggotaan |
+| Grup dengan Spotify ID / channel YouTube / agensi / situs resmi | 554 / 356 / 197 / 201 |
+| Grup dengan `country` ≠ KR atau kosong | 24 |
+
+**Validasi cakupan:** jumlah hasil *search* (628) = jumlah yang diproses; tidak ada query yang terpotong batas 500. Cakupan **hanya** sebatas grup yang diberi tag `k-pop` di MusicBrainz — grup tanpa tag tersebut tidak masuk. Katalog **tidak** diklaim lengkap. Album hanya tersedia untuk grup yang sudah di-*ingest* (`kpop ingest musicbrainz --from-catalog`).
+
+### 8.3 Spotify
+- *Client Credentials Flow*, token di-*cache* & diperbarui sebelum kedaluwarsa; 401 → token diperbarui sekali; 429/5xx → retry dengan `Retry-After`.
+- Pencocokan **hanya** via ID: Spotify artist ID dari MusicBrainz; album via `spotify_album_id` atau UPC persis (`external_ids.upc`, dipulihkan Maret 2026) = barcode MusicBrainz; track via posisi bila jumlah track sama. Album Spotify yang tidak cocok **tidak** dibuat (dihitung `unmatched`).
+- `popularity` adalah indikator algoritmik 0–100, **bukan** jumlah stream; saat ini dihapus dari respons Web API (Feb 2026).
+- **Status 14 Des 2026:** kredensial di `.env` ditolak Spotify (`400 invalid_client`). Sinkronisasi Spotify belum pernah berhasil; perlu kredensial baru dari Spotify Developer Dashboard.
+
+### 8.4 YouTube Data API v3
+- Tetap **`DISABLED / PENDING`** (`YOUTUBE_COMPLIANCE_APPROVED=false`). Bila disetujui: tampilan *live read-through* video terbaru channel tertaut, cache in-memory ≤ 24 jam, **tanpa** penyimpanan statistik di database, **tanpa** skor *engagement*/popularitas/ranking turunan, atribusi "Data from YouTube Data API v3".
+- Hanya video yang `snippet.channelId`-nya sama dengan channel tertaut yang ditampilkan; tidak semua unggahan adalah MV resmi.
+- Kuota: anggaran lokal `YOUTUBE_DAILY_QUOTA_UNITS` (default 2.000), 3 unit/grup tanpa cache, berhenti setelah `quotaExceeded` sampai reset (tengah malam waktu Pasifik).
+- Verifikasi API nyata 14 Des 2026: `channels.list` + `playlistItems.list` berhasil (2 unit) melalui `tests/live`.
+- **PENDING (keputusan pemilik proyek):** persetujuan penggunaan sesuai *YouTube API Services Terms & Developer Policies* (termasuk kebijakan privasi klien API & audit kepatuhan), penyimpanan statistik, dan metrik turunan.

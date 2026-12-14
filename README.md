@@ -52,21 +52,32 @@ Platform analitik dan machine learning untuk menganalisis performa album K-pop m
 | Stage 1 — Data Foundation | **Selesai**: 9 entitas + migrasi Alembic, adapter MusicBrainz & Spotify (diuji dengan *mock*), pipeline ingestion *idempotent*, `ingestion_runs`, scheduler CLI |
 | Stage 2 — Album Comparison | **Selesai**: pencarian, seleksi 2–4 album, `POST /api/v1/albums/compare`, tampilan tabel + grafik, URL dapat dibagikan |
 | Stage 2 — Top Albums This Month | **Halaman & API selesai; perhitungan ranking `BLOCKED`** sampai keputusan `PENDING` (*ties*, *min cohort*, metode Spotify) diambil |
-| YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy* |
+| Katalog Grup K-pop (Gen 3–5) | **Selesai (Desember 2026)**: impor dari MusicBrainz (628 grup, 1.594 artis member per 14 Des 2026), migrasi `0002`, `GET /api/v1/groups*`, halaman `/groups` & `/groups/[id]`. Cakupan dibatasi pada grup bertag `k-pop` di MusicBrainz — **bukan** jaminan katalog lengkap |
+| Spotify (katalog) | Kode selesai (tautan artis/album via ID & UPC saja). **Kredensial lokal ditolak Spotify (`invalid_client`)** — sinkronisasi Spotify belum pernah berhasil dijalankan |
+| YouTube Data API | **`DISABLED / PENDING`** kepatuhan *Developer Policies* & *Derived Metrics Policy*. Tampilan live (tanpa penyimpanan) siap di balik `YOUTUBE_COMPLIANCE_APPROVED`; panggilan API nyata terverifikasi lewat `tests/live` |
 | Spotify `popularity`/`followers` | **Risiko**: dihapus dari Web API (changelog Feb 2026); disimpan `NULL` bila tidak tersedia |
 | Stage 3 — ML Research | **Dimulai (branch `stage-3-ml-research`)**: audit ulang dataset → **`NO-GO`** (tidak ada data penjualan berlisensi); pipeline riset offline `ml/` selesai & diuji; **tidak ada model terlatih** |
 | Stage 4 — ML Integration | **Integrasi selesai, prediksi `UNAVAILABLE`**: `GET /api/v1/models/active`, `POST /api/v1/predictions/sales`, halaman `/predictions`, loader artefak dengan validasi gate/checksum/versi. **Tidak ada model** yang dapat dilayani karena Phase 3 tidak menghasilkan artefak (dataset `NO-GO`) |
 
-### Quick Start
-```bash
-docker compose -f infra/docker-compose.yml up -d
-cd backend && python -m venv .venv && .venv/Scripts/pip install -e ".[dev]" && .venv/Scripts/alembic upgrade head
-.venv/Scripts/pip install -e ../ml   # opsional: runtime prediksi Stage 4
-.venv/Scripts/uvicorn app.main:app --port 8000
-cd ../frontend && npm install && npm run dev
+### Quick Start (Windows 11, PowerShell)
+**Prerequisites:** Python ≥ 3.11, Node.js ≥ 20, Docker Desktop. **Env:** buat `.env` di root repo dari template di [DEVELOPMENT_GUIDE §10.2](docs/DEVELOPMENT_GUIDE.md). `.env.example` tidak ikut repo. Credential hanya disimpan di `.env`, yang di-gitignore.
+```powershell
+docker compose -f infra/docker-compose.yml up -d                 # PostgreSQL 16 di localhost:5433
+cd backend; python -m venv .venv; .\.venv\Scripts\pip install -e ".[dev]"; .\.venv\Scripts\alembic upgrade head
+.\.venv\Scripts\kpop ingest catalog                              # data awal grup K-pop (±12 menit, sekali)
+.\.venv\Scripts\uvicorn app.main:app --port 8000                   # terminal 1
+cd ..\frontend; npm install; npm run dev -- -p 3001              # terminal 2
 ```
+| URL | Fungsi |
+| :--- | :--- |
+| http://localhost:3001 | Frontend (`/groups` = direktori grup) |
+| http://localhost:8000/docs | API documentation |
+| http://localhost:8000/api/v1/health | Health check |
+| http://localhost:8000/api/v1/integrations/status | Status Spotify/YouTube/katalog (tanpa credential) |
 
-**Status fitur:** aktif — Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
+Bila frontend memakai port selain 3000, origin-nya harus ada di `ALLOWED_ORIGINS`. Panduan lengkap mencakup database, troubleshooting, cara menghentikan aplikasi, dan checklist uji manual: [docs/DEVELOPMENT_GUIDE.md §10](docs/DEVELOPMENT_GUIDE.md).
+
+**Status fitur:** aktif — Direktori Grup K-pop (filter generasi/tipe + pencarian), Album Comparison, pencarian, status sistem; terbatas — Top Albums This Month (perhitungan `BLOCKED`, data YouTube `DISABLED`); belum tersedia — prediksi penjualan (`UNAVAILABLE` tanpa model yang disetujui; lihat [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §8).
 Detail perintah, testing, dan variabel lingkungan: [docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) §4–§6 dan [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §3.
 
 ---

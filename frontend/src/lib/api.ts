@@ -2,11 +2,16 @@ import type {
   AlbumSummary,
   ApiErrorBody,
   CompareResponse,
+  Generation,
+  GroupCategory,
+  GroupDetail,
+  GroupYouTubeResponse,
   HealthResponse,
   Horizon,
   ModelsStatusResponse,
   MonthlyRankingResponse,
   Paginated,
+  PaginatedGroups,
   SalesPredictionResponse,
 } from "./types";
 
@@ -86,10 +91,22 @@ function query(params: Record<string, string | number | boolean | undefined | nu
 
 export interface ListAlbumsParams {
   search?: string;
+  artist_id?: string;
   page?: number;
   limit?: number;
   sort_by?: "release_date" | "spotify_popularity";
   order?: "asc" | "desc";
+}
+
+export interface ListGroupsParams {
+  search?: string;
+  generation?: Generation;
+  group_category?: GroupCategory;
+  status?: "active" | "disbanded";
+  sort_by?: "name" | "debut_year";
+  order?: "asc" | "desc";
+  page?: number;
+  limit?: number;
 }
 
 export const api = {
@@ -116,6 +133,15 @@ export const api = {
     },
     signal?: AbortSignal,
   ) => request<MonthlyRankingResponse>(`/api/v1/rankings/monthly${query(params)}`, { signal }),
+
+  listGroups: (params: ListGroupsParams, signal?: AbortSignal) =>
+    request<PaginatedGroups>(`/api/v1/groups${query({ ...params })}`, { signal }),
+
+  getGroup: (id: string, signal?: AbortSignal) =>
+    request<GroupDetail>(`/api/v1/groups/${encodeURIComponent(id)}`, { signal }),
+
+  groupYouTube: (id: string, signal?: AbortSignal) =>
+    request<GroupYouTubeResponse>(`/api/v1/groups/${encodeURIComponent(id)}/youtube`, { signal }),
 
   activeModels: (signal?: AbortSignal) =>
     request<ModelsStatusResponse>("/api/v1/models/active", { signal }),

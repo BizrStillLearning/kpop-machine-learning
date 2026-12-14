@@ -8,6 +8,7 @@ import { cx } from "./ui";
 
 export const NAV_ITEMS = [
   { href: "/", label: "Beranda" },
+  { href: "/groups", label: "Grup K-pop" },
   { href: "/compare", label: "Bandingkan Album" },
   { href: "/rankings", label: "Top Albums Bulan Ini" },
   { href: "/predictions", label: "Prediksi Penjualan" },

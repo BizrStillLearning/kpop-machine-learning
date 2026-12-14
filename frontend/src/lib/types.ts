@@ -206,3 +206,99 @@ export interface SalesPredictionResponse {
   disclaimer: string;
   limitations: string[];
 }
+
+// -- K-pop group catalog ---------------------------------------------------------------------
+export type Generation = "gen3" | "gen4" | "gen5";
+export type GroupCategory = "boy_group" | "girl_group" | "coed_group";
+
+export interface GroupSummary {
+  id: string;
+  name: string;
+  aliases: string[];
+  generation: Generation | null;
+  group_category: GroupCategory | null;
+  debut_year: number | null;
+  country: string | null;
+  agency_name: string | null;
+  status: "active" | "disbanded" | "unknown";
+  image_url: string | null;
+  current_member_count: number;
+  spotify_artist_id: string | null;
+  youtube_channel_id: string | null;
+}
+
+export interface PaginatedGroups extends Paginated<GroupSummary> {
+  generation_note: string;
+  source_note: string;
+}
+
+export interface GroupMember {
+  artist_id: string;
+  name: string;
+  musicbrainz_id: string | null;
+  begin: string | null;
+  end: string | null;
+  membership_status: "current" | "former";
+  attributes: string[];
+}
+
+export interface YouTubeChannelLink {
+  channel_id: string;
+  url: string;
+  source: string;
+  verification: string;
+  note: string;
+}
+
+export interface GroupDetail extends GroupSummary {
+  disambiguation: string | null;
+  debut_date: string | null;
+  members: GroupMember[];
+  album_count: number;
+  spotify: {
+    artist_id: string;
+    url: string;
+    image_url: string | null;
+    synced_at: string | null;
+  } | null;
+  youtube: YouTubeChannelLink | null;
+  sources: {
+    catalog: string;
+    musicbrainz_url: string | null;
+    official_url: string | null;
+    catalog_synced_at: string | null;
+  };
+  updated_at: string;
+  generation_note: string;
+  source_note: string;
+}
+
+export interface YouTubeVideo {
+  video_id: string;
+  title: string | null;
+  published_at: string | null;
+  thumbnail_url: string | null;
+  url: string;
+  view_count: number | null;
+  like_count: number | null;
+  comment_count: number | null;
+}
+
+export interface GroupYouTubeResponse {
+  status:
+    | "DISABLED_PENDING_COMPLIANCE"
+    | "NOT_CONFIGURED"
+    | "NO_CHANNEL"
+    | "CHANNEL_NOT_FOUND"
+    | "QUOTA_EXCEEDED"
+    | "UNAVAILABLE"
+    | "OK";
+  channel: YouTubeChannelLink | null;
+  channel_title: string | null;
+  videos: YouTubeVideo[];
+  videos_note: string;
+  fetched_at: string | null;
+  cached_until: string | null;
+  disclaimer: string;
+  attribution: string;
+}
