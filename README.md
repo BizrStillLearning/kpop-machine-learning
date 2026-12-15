@@ -152,7 +152,7 @@ docker compose -f infra/docker-compose.yml up -d     # membuat kpop-postgres; DB
 docker ps --filter name=kpop-postgres                # status harus "healthy"
 cd backend
 .\.venv\Scripts\alembic upgrade head                 # menjalankan semua migrasi
-.\.venv\Scripts\alembic current                      # harus "0004 (head)"
+.\.venv\Scripts\alembic current                      # harus "0005 (head)"
 .\.venv\Scripts\kpop db-check                        # {"database": "ok"}
 ```
 Koneksi diatur oleh `DATABASE_URL` di `.env`. Repo **tidak** membawa seed data. Data awal diambil dari sumber asli:
@@ -243,6 +243,7 @@ cd ..\frontend; npm test; npm run lint; npm run build
 | Dokumen | Deskripsi Singkat |
 | :--- | :--- |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identitas visual, token warna, tipografi, dan komponen UI |
+| [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | Status aktual Spotify/YouTube/Apple Music, cara konfigurasi Apple Music, dan rekomendasi metodologi ranking (PENDING) |
 | [docs/METADATA.md](docs/METADATA.md) | Definisi metadata grup/album, sumber, status verifikasi, dan aturan label/agensi |
 | [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Latar belakang, strategi *Staged Development*, keputusan `CONFIRMED`, dan *remaining `PENDING`* |
 | [docs/PRD.md](docs/PRD.md) | Product Requirements Document untuk fitur aktif (Stage 2) dan fitur *deferred* (Stage 3–4) |

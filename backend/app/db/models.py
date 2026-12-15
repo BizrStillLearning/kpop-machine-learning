@@ -195,6 +195,9 @@ class Album(Base):
     # Representative MusicBrainz release chosen deterministically inside the release group.
     musicbrainz_release_id: Mapped[str | None] = mapped_column(String(36), unique=True)
     spotify_album_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Apple Music catalog album id (migration 0005). Linked only by exact UPC match with
+    # `barcode`, never by title.
+    apple_music_album_id: Mapped[str | None] = mapped_column(String(32), unique=True)
     # Barcode (UPC/EAN) of the representative MusicBrainz release (migration 0002). Used only to
     # link a Spotify album by exact `external_ids.upc` match — never by title.
     barcode: Mapped[str | None] = mapped_column(String(20))
@@ -308,6 +311,55 @@ class IngestionRun(Base):
             "(status = 'running') = (finished_at IS NULL)", name="finished_iff_not_running"
         ),
         Index("ix_ingestion_runs_source_status_finished", "source_name", "status", "finished_at"),
+    )
+
+
+class ChartEntry(Base):
+    """One album position in an external chart on one snapshot date (migration 0005).
+
+    Charts are a popularity order published by the platform, NOT stream counts. Each
+    (platform, storefront, chart_type, chart, snapshot_date) is replaced as a whole on re-run, so
+    ingestion is idempotent per day while earlier days stay as history.
+    """
+
+    __tablename__ = "chart_entries"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    ingestion_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ingestion_runs.id", ondelete="RESTRICT"), nullable=False
+    )
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    storefront: Mapped[str] = mapped_column(String(2), nullable=False)  # ISO 3166 alpha-2
+    chart_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    chart: Mapped[str] = mapped_column(String(64), nullable=False)
+    chart_name: Mapped[str | None] = mapped_column(String(255))
+    snapshot_date: Mapped[date] = mapped_column(Date, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    external_album_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    artist_name: Mapped[str] = mapped_column(String(500), nullable=False)
+    release_date: Mapped[date | None] = mapped_column(Date)  # NULL for year-only dates
+    artwork_url: Mapped[str | None] = mapped_column(Text)
+    upc: Mapped[str | None] = mapped_column(String(20))
+    album_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("albums.id", ondelete="SET NULL")
+    )
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("platform IN ('apple_music')", name="platform"),
+        CheckConstraint("position >= 1", name="position_positive"),
+        UniqueConstraint(
+            "platform",
+            "storefront",
+            "chart_type",
+            "chart",
+            "snapshot_date",
+            "position",
+            name="uq_chart_entries_position",
+        ),
+        Index("ix_chart_entries_album_id", "album_id"),
+        Index("ix_chart_entries_storefront_snapshot", "storefront", "snapshot_date"),
     )
 
 
@@ -521,4 +573,5 @@ ACTIVE_TABLES = (
     "monthly_rankings",
     "artist_memberships",
     "artist_label_relations",
+    "chart_entries",
 )

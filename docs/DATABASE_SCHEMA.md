@@ -257,3 +257,14 @@ Generasi **tidak** disimpan: diturunkan dari `debut_year` saat dibaca (Gen 3 = 2
 | `artists` | `group_category_source` VARCHAR(32) | `musicbrainz_disambiguation` / `musicbrainz_tag` / NULL |
 | `albums` | `title_disambiguation` VARCHAR(255) | *Disambiguation* release group MusicBrainz; tidak pernah digabung ke `title` |
 
+## 9. Migrasi `0005` — Chart Apple Music
+
+**Alasan:** chart album Apple Music berupa posisi per storefront per hari. Data ini tidak cocok dengan `external_platform_metrics`, yang mewajibkan `album_id` dan berbentuk metrik per album: entri chart bisa berupa album di luar katalog. Lihat [INTEGRATIONS.md](INTEGRATIONS.md).
+
+**Sifat migrasi:** aditif. Tidak ada baris lama yang diubah. Constraint `ck_ingestion_runs_source_name` diperluas dengan `apple_music`.
+
+| Tabel | Kolom | Keterangan |
+| :--- | :--- | :--- |
+| `chart_entries` (baru) | `ingestion_run_id` (FK, RESTRICT), `platform` (CHECK `apple_music`), `storefront` (ISO 3166), `chart_type` (`albums`), `chart` (`most-played`), `chart_name`, `snapshot_date`, `position` (≥ 1), `external_album_id`, `title`, `artist_name`, `release_date`, `artwork_url`, `upc`, `album_id` (FK `albums`, SET NULL, hanya via UPC), `fetched_at` | UNIQUE `(platform, storefront, chart_type, chart, snapshot_date, position)`. Index `album_id`, `(storefront, snapshot_date)`. Posisi chart **bukan** jumlah streaming |
+| `albums` | `apple_music_album_id` VARCHAR(32) UNIQUE | Diisi hanya bila UPC chart sama persis dengan `albums.barcode` |
+

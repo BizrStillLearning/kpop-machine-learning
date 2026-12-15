@@ -143,6 +143,26 @@ def _spotify_snapshot(ctx: JobContext) -> dict[str, Any]:
     return _ingestion_detail(SpotifySnapshotIngestion(client, ctx.factory).run())
 
 
+def _apple_music_charts(ctx: JobContext) -> dict[str, Any]:
+    from app.ingestion.apple_music_charts import AppleMusicChartIngestion
+    from app.integrations.apple_music import AppleMusicClient
+
+    if ctx.dry_run:
+        return {"note": "dry run: no Apple Music requests sent"}
+    s = ctx.settings
+    client = ctx.clients.get("apple_music") or AppleMusicClient(s)
+    result = AppleMusicChartIngestion(
+        client,
+        ctx.factory,
+        s.apple_music_storefront_list,
+        limit=s.apple_music_chart_limit,
+        max_pages=s.apple_music_max_pages,
+    ).run()
+    if result.status == "failed":
+        raise JobFailed(result.__dict__)
+    return result.__dict__
+
+
 def _ingestion_detail(result: Any) -> dict[str, Any]:
     detail = {
         "run_id": result.run_id,
@@ -210,6 +230,11 @@ JOBS: dict[str, JobSpec] = {
             _spotify_catalog_sync,
         ),
         JobSpec("spotify_snapshot", "Daily Spotify snapshot for linked albums", _spotify_snapshot),
+        JobSpec(
+            "apple_music_charts",
+            "Daily Apple Music album chart snapshot (storefronts from APPLE_MUSIC_STOREFRONTS)",
+            _apple_music_charts,
+        ),
         JobSpec("monthly_ranking", "Calculate month-to-date engagement ranking", _monthly_ranking),
         JobSpec(
             "youtube_snapshot",

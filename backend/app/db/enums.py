@@ -36,6 +36,7 @@ class IngestionSource(StrEnum):
     MUSICBRAINZ = "musicbrainz"
     SPOTIFY = "spotify"
     YOUTUBE = "youtube"
+    APPLE_MUSIC = "apple_music"
 
 
 class IngestionStatus(StrEnum):

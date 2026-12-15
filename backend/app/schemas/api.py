@@ -467,6 +467,7 @@ class IntegrationStatusResponse(BaseModel):
     musicbrainz: IntegrationState
     spotify: IntegrationState
     youtube: IntegrationState
+    apple_music: IntegrationState
     youtube_quota: dict[str, Any] | None
     catalog: CatalogCoverage
     sync_endpoint_enabled: bool

@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     spotify_client_id: str = ""
     spotify_client_secret: SecretStr = SecretStr("")
 
+    # Apple Music API (charts only). Developer token = ES256 JWT signed with a MusicKit private
+    # key (.p8). The key file stays outside the repository; only its path is configured here.
+    apple_music_api_base_url: str = "https://api.music.apple.com/v1"
+    apple_music_team_id: str = ""
+    apple_music_key_id: str = ""
+    apple_music_private_key_path: str = ""
+    apple_music_storefronts: str = "kr,id"
+    apple_music_chart_limit: int = Field(default=200, ge=1, le=200)  # Apple max per page: 200
+    apple_music_max_pages: int = Field(default=5, ge=1, le=50)
+
     youtube_api_base_url: str = "https://www.googleapis.com/youtube/v3"
     youtube_api_key: SecretStr = SecretStr("")
     youtube_compliance_approved: bool = False
@@ -111,6 +121,18 @@ class Settings(BaseSettings):
     @property
     def ml_model_paths(self) -> dict[str, str]:
         return {"7d": self.ml_model_7d_path.strip(), "30d": self.ml_model_30d_path.strip()}
+
+    @property
+    def apple_music_configured(self) -> bool:
+        return bool(
+            self.apple_music_team_id
+            and self.apple_music_key_id
+            and self.apple_music_private_key_path
+        )
+
+    @property
+    def apple_music_storefront_list(self) -> list[str]:
+        return [s.lower() for s in _split_csv(self.apple_music_storefronts)]
 
     @property
     def spotify_configured(self) -> bool:

@@ -96,6 +96,26 @@ def cmd_ingest_spotify_catalog(args: argparse.Namespace) -> int:
     return 0 if result.status.value != "failed" else 1
 
 
+def cmd_ingest_apple_music_charts(args: argparse.Namespace) -> int:
+    from app.ingestion.apple_music_charts import AppleMusicChartIngestion
+    from app.integrations.apple_music import AppleMusicClient
+
+    settings = get_settings()
+    client = AppleMusicClient(settings)
+    try:
+        result = AppleMusicChartIngestion(
+            client,
+            make_session_factory(),
+            args.storefront or settings.apple_music_storefront_list,
+            limit=settings.apple_music_chart_limit,
+            max_pages=settings.apple_music_max_pages,
+        ).run()
+    finally:
+        client.close()
+    _print(result.__dict__)
+    return 0 if result.status != "failed" else 1
+
+
 def cmd_ingest_spotify(args: argparse.Namespace) -> int:
     from app.ingestion.spotify_pipeline import SpotifySnapshotIngestion
     from app.integrations.spotify import SpotifyClient
@@ -184,6 +204,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp = ingest.add_parser("spotify-snapshot", help="Snapshot Spotify metrics for linked albums")
     sp.add_argument("--album-id", action="append", help="Limit to album UUID (repeatable)")
     sp.set_defaults(func=cmd_ingest_spotify)
+    am = ingest.add_parser(
+        "apple-music-charts", help="Snapshot Apple Music album charts (default storefronts kr,id)"
+    )
+    am.add_argument("--storefront", action="append", help="ISO 3166 alpha-2 code (repeatable)")
+    am.set_defaults(func=cmd_ingest_apple_music_charts)
 
     link = sub.add_parser("link-spotify", help="Manually map an album/artist to a Spotify ID")
     link.add_argument("kind", choices=["album", "artist"])

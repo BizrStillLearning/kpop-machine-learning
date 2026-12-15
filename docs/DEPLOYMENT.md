@@ -48,6 +48,9 @@ Provider konkret **belum dikunci** sebelum evaluasi biaya, batas penggunaan (*fr
 | `MUSICBRAINZ_USER_AGENT` | untuk ingestion MB | Format `App/versi ( kontak )` |
 | `MUSICBRAINZ_MIN_INTERVAL_SECONDS`, `MUSICBRAINZ_RELEASE_TYPES` | tidak | Default `1.0` (minimum) & `album,ep` |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | untuk ingestion Spotify | *Secret* |
+| `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID` | untuk chart Apple Music | Team ID & Key ID MusicKit (10 karakter) |
+| `APPLE_MUSIC_PRIVATE_KEY_PATH` | untuk chart Apple Music | *Secret*: path ke file `.p8` **di luar repo** (`*.p8` di-ignore). Hanya backend yang membaca |
+| `APPLE_MUSIC_STOREFRONTS`, `APPLE_MUSIC_CHART_LIMIT`, `APPLE_MUSIC_MAX_PAGES` | tidak | Default `kr,id`, `200` (maks Apple), `5`. Lihat [INTEGRATIONS.md](INTEGRATIONS.md) |
 | `YOUTUBE_API_KEY` | tidak | *Secret*; tidak digunakan aplikasi selama compliance `PENDING` (hanya tes `tests/live` yang memakainya) |
 | `YOUTUBE_COMPLIANCE_APPROVED` | tidak | Default `false`; **jangan** diubah tanpa persetujuan tertulis |
 | `YOUTUBE_DAILY_QUOTA_UNITS` | tidak | Default `2000`; batas unit/hari lokal (per proses) di bawah kuota default Google 10.000 |
@@ -73,6 +76,7 @@ kpop jobs run album_catalog_sync      # setelah catalog_sync: album + artwork (Â
 kpop jobs run spotify_catalog_sync    # setelah catalog_sync: tautan Spotify (butuh kredensial)
 kpop jobs run musicbrainz_sync  # mis. harian
 kpop jobs run spotify_snapshot  # harian
+kpop jobs run apple_music_charts      # harian: chart album Apple Music KR/ID (butuh APPLE_MUSIC_*)
 kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
 ```
 Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `album_catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`.
@@ -123,7 +127,7 @@ Belum ada deployment *production*. Langkah menjalankan lokal (Windows 11), dafta
 | :--- | :--- | :--- |
 | Runtime | Python 3.13 (min 3.11), Node 24 (min 20), Docker Desktop | Sama; PostgreSQL terkelola 16+ |
 | Database | `kpop-postgres` (Docker) di `localhost:5433` | `DATABASE_URL` dengan `sslmode=require` |
-| Migrasi | `alembic upgrade head` (head `0004`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
+| Migrasi | `alembic upgrade head` (head `0005`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
 | Data awal | `kpop ingest catalog` lalu `kpop ingest albums` (MusicBrainz + Cover Art Archive); tidak ada seed bawaan | Job `catalog_sync` lalu `album_catalog_sync` terjadwal |
 | Secret | `.env` di root repo (gitignored) | *Secret manager* provider; jangan di image/repo |
 | Frontend | `npm run dev` di http://localhost:3000 (port tetap; gagal bila port dipakai program lain) | `npm run build` lalu `npm run start` di balik HTTPS |
