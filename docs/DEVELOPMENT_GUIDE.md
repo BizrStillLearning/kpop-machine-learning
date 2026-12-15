@@ -287,8 +287,8 @@ cd backend
 python -m venv .venv                                 # sekali saja
 .\.venv\Scripts\pip install -e ".[dev]"              # sekali saja / setelah dependency berubah
 .\.venv\Scripts\pip install -e ..\ml                 # opsional (runtime prediksi Stage 4)
-.\.venv\Scripts\alembic upgrade head                 # migrasi (head = 0004)
-.\.venv\Scripts\alembic current                      # harus "0004 (head)"
+.\.venv\Scripts\alembic upgrade head                 # migrasi (head = 0005)
+.\.venv\Scripts\alembic current                      # harus "0005 (head)"
 .\.venv\Scripts\kpop db-check                        # {"database": "ok"}
 ```
 **Initial data.** Repo tidak membawa *seed* data (tidak ada katalog bawaan). Data diisi dari sumber asli:

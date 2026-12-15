@@ -49,3 +49,6 @@ ml/.venv/
 ml/artifacts/
 # ml/data/ is already covered by the data/ rule above
 *.joblib
+
+# Apple Music / MusicKit private keys (never commit)
+*.p8

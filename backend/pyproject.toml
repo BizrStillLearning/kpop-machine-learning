@@ -17,6 +17,7 @@ dependencies = [
     "pydantic>=2.8",           # validation
     "pydantic-settings>=2.4",  # environment configuration
     "httpx>=0.27",             # HTTP client for external APIs
+    "pyjwt[crypto]>=2.8",      # ES256 developer token for the Apple Music API
 ]
 
 [project.optional-dependencies]

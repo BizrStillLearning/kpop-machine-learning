@@ -20,6 +20,7 @@ PENDING = [
     "decision after the YouTube API Services policy review.",
     "YouTube statistics snapshots (youtube_snapshot job): BLOCKED, no storage pipeline.",
     "Spotify popularity/followers: removed from the Web API (Feb 2026); stored as NULL.",
+    "Apple Music chart in the ranking: weight, normalization and storefront handling PENDING.",
     "Member legal names and positions: not available from the MusicBrainz relations used.",
 ]
 
@@ -82,6 +83,16 @@ def integration_status(session: Session, settings: Settings) -> IntegrationStatu
             configured=yt_key,
             last_successful_sync_at=None,  # nothing from YouTube is persisted
             notes=["Live read-through only; statistics are never stored or scored."],
+        ),
+        apple_music=IntegrationState(
+            status="CONFIGURED" if settings.apple_music_configured else "NOT_CONFIGURED",
+            configured=settings.apple_music_configured,
+            last_successful_sync_at=last.get("apple_music"),
+            notes=[
+                "Album chart positions per storefront "
+                f"({', '.join(settings.apple_music_storefront_list)}); a chart position is "
+                "a popularity order, not a stream count. Not used in the ranking (PENDING)."
+            ],
         ),
         youtube_quota=quota_snapshot(),
         catalog=catalog_coverage(session),

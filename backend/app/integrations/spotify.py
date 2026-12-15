@@ -43,6 +43,12 @@ class SpotifyTokenManager:
     ) -> None:
         if not settings.spotify_configured:
             raise ConfigurationError("SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET are required")
+        if settings.spotify_client_id == settings.spotify_client_secret.get_secret_value():
+            # Seen in practice: the Client ID pasted into both fields -> HTTP 400 invalid_client.
+            raise ConfigurationError(
+                "SPOTIFY_CLIENT_SECRET equals SPOTIFY_CLIENT_ID; copy the Client Secret from the "
+                "Spotify Developer Dashboard"
+            )
         self._settings = settings
         self._client = client
         self._clock = clock
