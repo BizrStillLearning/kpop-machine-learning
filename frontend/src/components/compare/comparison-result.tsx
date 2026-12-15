@@ -118,6 +118,9 @@ export function ComparisonResult({ data }: { data: CompareResponse }) {
                     <p className="mt-3 text-base font-semibold leading-snug text-slate-900">
                       {a.title}
                     </p>
+                    {a.title_disambiguation ? (
+                      <p className="text-xs font-normal text-slate-500">{a.title_disambiguation}</p>
+                    ) : null}
                     <p className="text-sm font-normal text-slate-500">{a.artist.name}</p>
                   </th>
                 ))}

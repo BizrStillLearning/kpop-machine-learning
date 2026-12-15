@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import get_session, settings_dep
 from app.core.config import Settings
-from app.db.models import Album, Artist, ArtistMembership, Song
+from app.db.models import Album, Artist, ArtistLabelRelation, ArtistMembership, Song
 from app.ingestion.catalog_pipeline import CatalogImport, normalize_group, store_group
 from app.ingestion.spotify_catalog import SpotifyCatalogSync
 from app.integrations.musicbrainz import MusicBrainzClient
@@ -42,6 +42,8 @@ def test_store_group_is_idempotent_and_replaces_memberships(
     assert first.id == second.id
     assert session.execute(select(func.count()).select_from(Artist)).scalar_one() == 3
     assert session.execute(select(func.count()).select_from(ArtistMembership)).scalar_one() == 2
+    # label relations are replaced, not duplicated, on re-sync
+    assert session.execute(select(func.count()).select_from(ArtistLabelRelation)).scalar_one() == 3
 
     payload = group_payload()
     payload["relations"] = [
@@ -183,6 +185,19 @@ def test_groups_list_filters(factory: sessionmaker[Session], groups: dict[str, A
     assert girls[0]["current_member_count"] == 1
     assert client.get("/api/v1/groups?search=테스트").json()["total_items"] == 1  # alias
     assert client.get("/api/v1/groups?status=disbanded").json()["items"][0]["status"] == "disbanded"
+    # no end recorded is not presented as "active" (MusicBrainz does not model hiatus)
+    no_end = client.get("/api/v1/groups?status=no_end_recorded").json()["items"]
+    assert [g["status"] for g in no_end] == ["no_end_recorded"]
+    assert client.get("/api/v1/groups?status=active").status_code == 422
+    assert client.get("/api/v1/groups?status=unknown").json()["total_items"] == 0
+    assert "agency_name" not in girls[0]
+    assert girls[0]["current_labels"] == ["Home Agency", "Later Label"]
+    assert girls[0]["provenance"]["generation"] == {
+        "verification": "INFERRED",
+        "source": "debut_year",
+    }
+    assert girls[0]["provenance"]["status"]["verification"] == "SOURCE_REPORTED"
+    assert "verified against official" in body["metadata_note"]
     assert client.get("/api/v1/groups?generation=gen9").status_code == 422
 
 
@@ -198,6 +213,17 @@ def test_group_detail_members_links_and_404(
     assert body["spotify"]["url"] == f"https://open.spotify.com/artist/{spid(1)}"
     assert body["youtube"]["verification"] == "MUSICBRAINZ_LINKED"
     assert body["sources"]["musicbrainz_url"].endswith(mbid(1))
+    assert [(r["name"], r["relation_status"]) for r in body["label_relations"]] == [
+        ("Later Label", "current"),
+        ("Home Agency", "current"),
+        ("Former Label", "former"),
+    ]
+    assert (
+        body["label_relations"][2]["musicbrainz_url"] == f"https://musicbrainz.org/label/{mbid(23)}"
+    )
+    boy = client.get(f"/api/v1/groups/{groups['boy'].id}").json()
+    assert boy["current_labels"] == [] and boy["label_relations"] == []
+    assert boy["provenance"]["labels"] == {"verification": "MISSING", "source": None}
     missing = client.get("/api/v1/groups/00000000-0000-0000-0000-00000000ffff")
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "NOT_FOUND"
     yt = client.get(f"/api/v1/groups/{groups['girl'].id}/youtube").json()

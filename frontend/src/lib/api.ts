@@ -1,4 +1,5 @@
 import type {
+  GroupStatus,
   AlbumDetail,
   AlbumSummary,
   ApiErrorBody,
@@ -106,7 +107,7 @@ export interface ListGroupsParams {
   search?: string;
   generation?: Generation;
   group_category?: GroupCategory;
-  status?: "active" | "disbanded";
+  status?: GroupStatus;
   has_albums?: boolean;
   sort_by?: "name" | "debut_year";
   order?: "asc" | "desc";

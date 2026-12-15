@@ -132,6 +132,7 @@ def _summary(album: Album, artist: Artist, popularity: int | None) -> AlbumSumma
     return AlbumSummary(
         id=album.id,
         title=album.title,
+        title_disambiguation=album.title_disambiguation,
         artist=ArtistRef(id=artist.id, name=artist.name, artist_type=artist.artist_type),
         release_type=album.release_type,
         release_date=album.release_date,
@@ -291,6 +292,7 @@ def album_details(
         base = dict(
             id=album.id,
             title=album.title,
+            title_disambiguation=album.title_disambiguation,
             artist=ArtistRef(id=artist.id, name=artist.name, artist_type=artist.artist_type),
             release_type=album.release_type,
             release_date=album.release_date,

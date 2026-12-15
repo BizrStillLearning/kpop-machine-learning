@@ -36,6 +36,9 @@ export function AlbumCard({ album }: { album: AlbumSummary }) {
             {album.title}
           </Link>
         </h3>
+        {album.title_disambiguation ? (
+          <p className="truncate text-xs text-slate-500">{album.title_disambiguation}</p>
+        ) : null}
         <p className="truncate text-sm text-slate-600">
           {isGroup ? (
             <Link
@@ -79,7 +82,7 @@ export function GroupCard({ group }: { group: GroupSummary }) {
       <div className="space-y-2 p-3">
         <p className="truncate text-sm text-slate-600">
           {group.debut_year ? `Debut ${group.debut_year}` : "Tahun debut tidak tersedia"}
-          {group.agency_name ? ` · ${group.agency_name}` : ""}
+          {group.current_labels.length ? ` · Label: ${group.current_labels.join(", ")}` : ""}
         </p>
         <div className="flex flex-wrap gap-1">
           {group.generation ? (
@@ -88,9 +91,9 @@ export function GroupCard({ group }: { group: GroupSummary }) {
           {group.group_category ? (
             <Badge tone="accent">{GROUP_CATEGORY_LABEL[group.group_category]}</Badge>
           ) : (
-            <Badge tone="muted">Tipe belum terverifikasi</Badge>
+            <Badge tone="muted">Tipe tidak diketahui</Badge>
           )}
-          {group.status !== "active" ? (
+          {group.status !== "no_end_recorded" ? (
             <Badge tone="muted">{GROUP_STATUS_LABEL[group.status]}</Badge>
           ) : null}
         </div>

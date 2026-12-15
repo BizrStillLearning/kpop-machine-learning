@@ -80,6 +80,11 @@ function AlbumHero({ a }: { a: AlbumDetail }) {
           <h1 className="font-display text-4xl leading-tight tracking-wide sm:text-5xl">
             {a.title}
           </h1>
+          {a.title_disambiguation ? (
+            <p className="text-sm text-slate-300">
+              {a.title_disambiguation} · keterangan pembeda dari MusicBrainz, bukan bagian judul
+            </p>
+          ) : null}
           <p className="text-lg text-brand-200">
             {a.artist.artist_type === "group" ? (
               <Link href={`/groups/${a.artist.id}`} className="hover:text-white hover:underline">

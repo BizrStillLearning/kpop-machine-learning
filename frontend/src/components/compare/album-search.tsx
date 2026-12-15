@@ -69,7 +69,15 @@ export function AlbumSearch({
               <li key={album.id} className="flex items-center gap-3 px-3 py-2.5">
                 <AlbumCover src={album.cover_image_url} title={album.title} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">{album.title}</p>
+                  <p className="truncate text-sm font-medium text-slate-900">
+                    {album.title}
+                    {album.title_disambiguation ? (
+                      <span className="font-normal text-slate-500">
+                        {" "}
+                        ({album.title_disambiguation})
+                      </span>
+                    ) : null}
+                  </p>
                   <p className="truncate text-xs text-slate-500">
                     {album.artist.name}
                     {album.release_date ? ` · ${formatDate(album.release_date)}` : ""}

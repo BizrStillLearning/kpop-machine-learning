@@ -21,7 +21,7 @@ def get_groups(
     search: Annotated[str | None, Query(max_length=200)] = None,
     generation: Literal["gen3", "gen4", "gen5"] | None = None,
     group_category: Literal["boy_group", "girl_group", "coed_group"] | None = None,
-    status: Literal["active", "disbanded"] | None = None,
+    status: Literal["no_end_recorded", "disbanded", "unknown"] | None = None,
     spotify_linked: bool | None = None,
     has_albums: bool | None = None,
     sort_by: Literal["name", "debut_year"] = "name",

@@ -98,6 +98,7 @@ def normalize_album(group: MBReleaseGroup, release: MBRelease) -> NormalizedAlbu
     return NormalizedAlbum(
         musicbrainz_release_group_id=rg_id,
         musicbrainz_release_id=rel_id,
+        title_disambiguation=nz.normalize_text(group.disambiguation),
         title=title,
         release_type=nz.normalize_release_type(group.primary_type),
         release_date=nz.parse_full_date(group.first_release_date),

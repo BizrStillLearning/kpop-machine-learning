@@ -110,7 +110,7 @@ Belum ada deployment *production*. Langkah menjalankan lokal (Windows 11), dafta
 | :--- | :--- | :--- |
 | Runtime | Python 3.13 (min 3.11), Node 24 (min 20), Docker Desktop | Sama; PostgreSQL terkelola 16+ |
 | Database | `kpop-postgres` (Docker) di `localhost:5433` | `DATABASE_URL` dengan `sslmode=require` |
-| Migrasi | `alembic upgrade head` (head `0003`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
+| Migrasi | `alembic upgrade head` (head `0004`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
 | Data awal | `kpop ingest catalog` lalu `kpop ingest albums` (MusicBrainz + Cover Art Archive); tidak ada seed bawaan | Job `catalog_sync` lalu `album_catalog_sync` terjadwal |
 | Secret | `.env` di root repo (gitignored) | *Secret manager* provider; jangan di image/repo |
 | Frontend | `npm run dev` di http://localhost:3000 (port tetap; gagal bila port dipakai program lain) | `npm run build` lalu `npm run start` di balik HTTPS |

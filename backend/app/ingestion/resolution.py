@@ -53,6 +53,7 @@ class NormalizedAlbum:
     spotify_album_id: str | None
     tracks: tuple[NormalizedTrack, ...]
     barcode: str | None = None
+    title_disambiguation: str | None = None
 
 
 def choose_representative_release(
@@ -140,6 +141,7 @@ def upsert_album(session: Session, artist: Artist, data: NormalizedAlbum) -> Alb
 
     album.artist_id = artist.id
     album.title = data.title
+    album.title_disambiguation = data.title_disambiguation
     album.musicbrainz_release_group_id = data.musicbrainz_release_group_id
     if album.musicbrainz_release_id != data.musicbrainz_release_id and _id_taken(
         session, Album.musicbrainz_release_id, data.musicbrainz_release_id, album.id

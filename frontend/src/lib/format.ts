@@ -70,8 +70,9 @@ export const GROUP_CATEGORY_LABEL: Record<string, string> = {
   coed_group: "Co-ed group",
 };
 
+// MusicBrainz records disbandment but not activity or hiatus, so "no end" is never shown as "Aktif".
 export const GROUP_STATUS_LABEL: Record<string, string> = {
-  active: "Aktif",
-  disbanded: "Bubar",
-  unknown: "Status belum terverifikasi",
+  disbanded: "Bubar (menurut MusicBrainz)",
+  no_end_recorded: "Tidak tercatat bubar",
+  unknown: "Status tidak diketahui",
 };

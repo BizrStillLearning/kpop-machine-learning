@@ -11,7 +11,13 @@ import {
   GROUP_CATEGORY_LABEL,
   GROUP_STATUS_LABEL,
 } from "@/lib/format";
-import type { AlbumSummary, GroupDetail, GroupYouTubeResponse, Paginated } from "@/lib/types";
+import type {
+  AlbumSummary,
+  GroupDetail,
+  GroupYouTubeResponse,
+  LabelRelation,
+  Paginated,
+} from "@/lib/types";
 import { type AsyncState, useApi } from "@/lib/use-api";
 
 import { AlbumCard } from "../cards";
@@ -79,6 +85,7 @@ export function GroupDetailView({ id }: { id: string }) {
       <AlbumsCard groupId={g.id} groupName={g.name} albums={albums} />
       <div className="grid gap-6 lg:grid-cols-2">
         <MembersCard g={g} />
+        <LabelsCard g={g} />
         <LinksCard g={g} />
       </div>
       <YouTubeCard groupId={g.id} />
@@ -104,7 +111,7 @@ function GroupHero({ g, cover }: { g: GroupDetail; cover: string | null | undefi
   const current = g.members.filter((m) => m.membership_status === "current").length;
   const stats: [string, React.ReactNode][] = [
     ["Debut", formatDate(g.debut_date) ?? g.debut_year ?? <Missing />],
-    ["Label / agensi", g.agency_name ?? <Missing />],
+    ["Label rekaman saat ini", g.current_labels.length ? g.current_labels.join(", ") : <Missing />],
     ["Member aktif", g.members.length ? current : <Missing />],
     ["Album & EP", g.album_count],
   ];
@@ -124,11 +131,9 @@ function GroupHero({ g, cover }: { g: GroupDetail; cover: string | null | undefi
             {g.group_category ? (
               <Badge tone="accent">{GROUP_CATEGORY_LABEL[g.group_category]}</Badge>
             ) : (
-              <Badge tone="muted">Tipe belum terverifikasi</Badge>
+              <Badge tone="muted">Tipe tidak diketahui</Badge>
             )}
-            <Badge tone={g.status === "active" ? "success" : "muted"}>
-              {GROUP_STATUS_LABEL[g.status]}
-            </Badge>
+            <Badge tone="muted">{GROUP_STATUS_LABEL[g.status]}</Badge>
           </div>
           <h1 className="font-display text-4xl tracking-wide sm:text-5xl">{g.name}</h1>
           {g.aliases.length ? (
@@ -156,6 +161,7 @@ function GroupHero({ g, cover }: { g: GroupDetail; cover: string | null | undefi
             ) : null}
           </div>
           <p className="text-xs text-slate-400">{g.generation_note}</p>
+          <p className="text-xs text-slate-400">{g.metadata_note}</p>
         </div>
       </div>
     </header>
@@ -199,6 +205,52 @@ function MembersCard({ g }: { g: GroupDetail }) {
                   </li>
                 ))}
               </ul>
+            </>
+          ) : null}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function LabelsCard({ g }: { g: GroupDetail }) {
+  const current = g.label_relations.filter((r) => r.relation_status === "current");
+  const former = g.label_relations.filter((r) => r.relation_status === "former");
+  const row = (r: LabelRelation) => (
+    <li key={`${r.musicbrainz_label_id}-${r.relation_type}-${r.begin}`}>
+      <ExternalLink href={r.musicbrainz_url}>{r.name}</ExternalLink>
+      <span className="text-slate-500">
+        {" "}
+        · {r.relation_type}
+        {r.begin || r.end ? ` · ${[r.begin, r.end].filter(Boolean).join(" – ")}` : ""}
+      </span>
+    </li>
+  );
+  return (
+    <Card className="p-5 text-sm">
+      <h2 className="font-display text-xl tracking-wide text-ink">Label</h2>
+      <p className="mt-1 text-xs text-slate-500">
+        Relasi label menurut MusicBrainz (belum diverifikasi ke situs resmi agensi). Label rekaman
+        atau distributor belum tentu agensi manajemen grup, dan label member solo tidak dicampur.
+      </p>
+      {g.label_relations.length === 0 ? (
+        <p className="mt-3">
+          <Missing label="Belum ada relasi label di MusicBrainz" />
+        </p>
+      ) : (
+        <>
+          <h3 className="mt-3 font-medium text-slate-700">Saat ini</h3>
+          {current.length ? (
+            <ul className="mt-1 space-y-1">{current.map(row)}</ul>
+          ) : (
+            <p className="mt-1">
+              <Missing label="Tidak ada relasi aktif" />
+            </p>
+          )}
+          {former.length ? (
+            <>
+              <h3 className="mt-3 font-medium text-slate-700">Sebelumnya</h3>
+              <ul className="mt-1 space-y-1 text-slate-600">{former.map(row)}</ul>
             </>
           ) : null}
         </>
