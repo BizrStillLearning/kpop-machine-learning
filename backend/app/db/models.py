@@ -169,6 +169,8 @@ class Album(Base):
     # Barcode (UPC/EAN) of the representative MusicBrainz release (migration 0002). Used only to
     # link a Spotify album by exact `external_ids.upc` match — never by title.
     barcode: Mapped[str | None] = mapped_column(String(20))
+    # Last successful MusicBrainz album-catalog sync of this album (migration 0003).
+    catalog_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()

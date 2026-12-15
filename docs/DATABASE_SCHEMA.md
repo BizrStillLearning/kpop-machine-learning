@@ -234,3 +234,13 @@ erDiagram
 | `artist_memberships` (baru) | `group_id`, `member_id` (FK `artists`, CASCADE), `begin`, `end` (tanggal parsial MB), `ended`, `attributes` JSONB, `source`, `synced_at` | CHECK `group_id <> member_id`; index `group_id`, `member_id`. Baris satu grup diganti setiap sinkronisasi grup tersebut (sumber kebenaran: relasi MusicBrainz) |
 
 Generasi **tidak** disimpan: diturunkan dari `debut_year` saat dibaca (Gen 3 = 2012–2017, Gen 4 = 2018–2022, Gen 5 = 2023+; konvensi industri). Statistik YouTube tetap **tidak** disimpan di tabel mana pun.
+
+## 7. Migrasi `0003` — Waktu Sinkron Album
+
+**Alasan:** katalog album membutuhkan *last synced timestamp* per album. `updated_at` berubah pada setiap perubahan apa pun, sehingga tidak dapat dipakai sebagai waktu sinkron sumber. Migrasi ini aditif: satu kolom *nullable* `albums.catalog_synced_at`; tidak ada data yang diubah.
+
+**Relasi katalog (ringkas):**
+- `artists` (grup, `artist_type='group'`, `catalog_synced_at` terisi) 1—N `albums` (`albums.artist_id`; hanya rilisan dengan grup sebagai artis utama).
+- `albums` 1—N `songs`.
+- `artists` (grup) N—N `artists` (member) via `artist_memberships`.
+- Sumber dapat ditelusuri: `albums.musicbrainz_release_group_id` / `musicbrainz_release_id` (MusicBrainz), `spotify_album_id` (Spotify), host `cover_image_url` (Cover Art Archive / Spotify CDN).

@@ -10,6 +10,7 @@ export interface ApiErrorBody {
 export interface ArtistRef {
   id: string;
   name: string;
+  artist_type?: string | null;
 }
 
 export interface AlbumSummary {
@@ -20,6 +21,10 @@ export interface AlbumSummary {
   release_date: string | null;
   track_count: number | null;
   cover_image_url: string | null;
+  cover_image_source?: "cover_art_archive" | "spotify" | "other" | null;
+  spotify_url?: string | null;
+  musicbrainz_url?: string | null;
+  catalog_synced_at?: string | null;
   spotify_popularity: number | null;
 }
 
@@ -70,6 +75,19 @@ export interface AlbumComparisonItem {
   metadata_last_updated_at: string;
   spotify_metrics: SpotifyMetrics;
   youtube_metrics: YouTubeMetrics;
+}
+
+export interface AlbumSong {
+  id: string;
+  track_number: number;
+  title: string;
+  duration_ms: number | null;
+  is_title_track: boolean | null;
+}
+
+export interface AlbumDetail extends AlbumComparisonItem {
+  songs: AlbumSong[];
+  album_videos: { id: string; youtube_video_id: string; video_role: string }[];
 }
 
 export interface CompareResponse {
@@ -225,6 +243,7 @@ export interface GroupSummary {
   current_member_count: number;
   spotify_artist_id: string | null;
   youtube_channel_id: string | null;
+  latest_album_cover_url?: string | null;
 }
 
 export interface PaginatedGroups extends Paginated<GroupSummary> {

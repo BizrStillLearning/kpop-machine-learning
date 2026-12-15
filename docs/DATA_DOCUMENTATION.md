@@ -175,3 +175,39 @@ Begitu dataset berlisensi tersedia, data dimasukkan melalui `ml/` dengan manifes
 - Kuota: anggaran lokal `YOUTUBE_DAILY_QUOTA_UNITS` (default 2.000), 3 unit/grup tanpa cache, berhenti setelah `quotaExceeded` sampai reset (tengah malam waktu Pasifik).
 - Verifikasi API nyata 14 Des 2026: `channels.list` + `playlistItems.list` berhasil (2 unit) melalui `tests/live`.
 - **PENDING (keputusan pemilik proyek):** persetujuan penggunaan sesuai *YouTube API Services Terms & Developer Policies* (termasuk kebijakan privasi klien API & audit kepatuhan), penyimpanan statistik, dan metrik turunan.
+
+## 9. Katalog Album (14 Desember 2026)
+
+### 9.1 Akar masalah temuan uji manual ("fitur lain hanya menampilkan IVE")
+Tidak ada ID atau filter yang di-*hardcode*: seluruh fitur membaca tabel `albums` yang sama. Penyebabnya ada di data:
+1. Album hanya pernah di-*ingest* untuk IVE (11) dan NewJeans (2) saat simulasi. Impor katalog grup tidak mengambil album.
+2. Artwork hanya diisi oleh sinkronisasi Spotify, yang tidak pernah berhasil karena kredensial ditolak (`invalid_client`). Akibatnya 0/13 album memiliki cover.
+
+### 9.2 Sumber & metode
+| Data | Sumber | Catatan |
+| :--- | :--- | :--- |
+| Album/EP, tanggal rilis, tipe, jumlah track, track | MusicBrainz *release browse* per grup (`status=official`, tipe `album`/`ep`) | Satu album = satu *release group*; rilis representatif dipilih secara deterministik |
+| Klasifikasi album grup vs solo | Kredit artis pertama *release group* | Hanya album dengan grup sebagai artis utama yang disimpan: 17 *release group* (grup hanya *featured*/kolaborasi) dilewati. Album solo member tidak diambil |
+| Kompilasi/live/remix/soundtrack | Tipe sekunder MusicBrainz | Dilewati (152 *release group*) |
+| Artwork | Cover Art Archive (proyek MusicBrainz + Internet Archive), flag `cover-art-archive.front` pada data rilis | URL `release/<id>/front-500`; bila rilis representatif tidak punya artwork tetapi edisi lain di *release group* yang sama punya, dipakai `release-group/<id>/front-500`. Tidak pernah memakai artwork album lain. Cover dari Spotify tidak ditimpa |
+| Spotify album ID | Relasi URL MusicBrainz pada rilis | Tanpa memanggil Spotify API |
+
+### 9.3 Cakupan aktual (run `b4c24084…`, 628 grup)
+| Metrik | Sebelum | Sesudah |
+| :--- | ---: | ---: |
+| Album (EP 1.397, album 309) | 13 | 1.706 |
+| Grup yang memiliki album | 2 | 361 |
+| Album dengan artwork | 0 | 1.691 (99,1%) |
+| Album dengan Spotify album ID | 2 | 741 |
+| Duplikat *release group* | — | 0 |
+
+- Sebaran tahun rilis: 2010–2014: 78, 2015–2019: 486, 2020–2024: 773, 2025+: 366, tanpa tanggal: 3.
+- Album terbanyak: ATEEZ 27, MONSTA X 26, TWICE 25, GOT7 23, SF9 22, BTOB 22, Stray Kids 22.
+- Sebaran per grup: 1–4 album: 236 grup, 5–9: 75, 10–19: 40, 20+: 10.
+
+### 9.4 Keterbatasan
+- 267 grup tidak memiliki album/EP resmi di MusicBrainz (banyak grup baru hanya merilis *single*, yang tidak termasuk `MUSICBRAINZ_RELEASE_TYPES=album,ep`). Kartu albumnya menampilkan "Belum ada album".
+- 74 grup belum memiliki Spotify Artist ID (`GET /api/v1/groups?spotify_linked=false`). Sinkronisasi Spotify belum dapat dijalankan sampai kredensial valid tersedia.
+- `release_date` hanya diisi bila MusicBrainz memiliki tanggal lengkap (3 album tanpa tanggal).
+- Artwork Cover Art Archive dimuat langsung dari `coverartarchive.org` → `archive.org` (redirect). Bila layanan itu tidak tersedia, UI menampilkan placeholder "No cover".
+- Ranking tetap `BLOCKED` dan memakai *Complete Data Default*: tanpa data YouTube, tidak ada album yang masuk ranking utama. Prediksi tetap `UNAVAILABLE` (tidak ada model yang disetujui). Katalog album tidak mengubah kedua keputusan itu.

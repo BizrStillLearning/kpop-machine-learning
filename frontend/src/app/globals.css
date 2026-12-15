@@ -1,14 +1,37 @@
 @import "tailwindcss";
 
+/*
+ * K-pop ML design tokens. Palette: deep purple primary, hot pink accent, dark navy ink.
+ * Text pairs used in components meet WCAG AA 4.5:1 (brand-700 / accent-700 / slate-600 on
+ * white; white / lavender on ink). brand-400, accent-400/500 and electric are decorative only.
+ */
 @theme {
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans KR",
-    sans-serif;
-  --color-brand-50: #f5f3ff;
-  --color-brand-100: #ede9fe;
-  --color-brand-500: #7c3aed;
-  --color-brand-600: #6d28d9;
-  --color-brand-700: #5b21b6;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, "Segoe UI", "Noto Sans KR", sans-serif;
+  --font-display: var(--font-heading), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #f6f2ff;
+  --color-brand-100: #ede5ff;
+  --color-brand-200: #ddd0fe;
+  --color-brand-300: #c4b5fd; /* lavender */
+  --color-brand-400: #a855f7; /* electric purple */
+  --color-brand-500: #6c3bce; /* deep purple (primary) */
+  --color-brand-600: #5a2fb0;
+  --color-brand-700: #4a2693;
+  --color-brand-900: #2a1660;
+
+  --color-accent-50: #fff0f7;
+  --color-accent-100: #fbcfe8; /* soft pink */
+  --color-accent-400: #ff4fa3; /* hot pink */
+  --color-accent-500: #ff2e88; /* neon pink */
+  --color-accent-700: #b80f5c;
+
+  --color-electric: #4d8dff;
+  --color-ink: #111126; /* dark navy */
+  --color-ink-800: #1b1b3a;
+  --color-canvas: #faf8ff;
+
+  --shadow-card: 0 1px 2px rgb(17 17 38 / 0.05), 0 4px 16px -4px rgb(108 59 206 / 0.1);
+  --shadow-lift: 0 2px 4px rgb(17 17 38 / 0.06), 0 12px 28px -8px rgb(108 59 206 / 0.22);
 }
 
 html {
@@ -16,7 +39,7 @@ html {
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-canvas text-ink antialiased;
 }
 
 :focus-visible {

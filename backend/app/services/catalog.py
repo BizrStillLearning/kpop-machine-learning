@@ -42,6 +42,8 @@ class AlbumListParams:
     artist_id: uuid.UUID | None = None
     release_year: int | None = None
     release_month: str | None = None  # YYYY-MM
+    release_type: str | None = None
+    artist: str | None = None  # substring of the artist/group name
     sort_by: Literal["release_date", "spotify_popularity"] = "release_date"
     order: Literal["asc", "desc"] = "desc"
     page: int = 1
@@ -74,6 +76,10 @@ def list_albums(session: Session, params: AlbumListParams) -> PaginatedAlbums:
         )
     if params.artist_id:
         filters.append(Album.artist_id == params.artist_id)
+    if params.artist:
+        filters.append(Artist.name.ilike(f"%{_escape_like(params.artist.strip())}%", escape="\\"))
+    if params.release_type:
+        filters.append(Album.release_type == params.release_type)
     if params.release_year:
         filters.append(extract("year", Album.release_date) == params.release_year)
     if params.release_month:
@@ -112,15 +118,37 @@ def list_albums(session: Session, params: AlbumListParams) -> PaginatedAlbums:
     )
 
 
+def cover_source(url: str | None) -> Literal["cover_art_archive", "spotify", "other"] | None:
+    if not url:
+        return None
+    if url.startswith("https://coverartarchive.org/"):
+        return "cover_art_archive"
+    if ".scdn.co/" in url:
+        return "spotify"
+    return "other"
+
+
 def _summary(album: Album, artist: Artist, popularity: int | None) -> AlbumSummary:
     return AlbumSummary(
         id=album.id,
         title=album.title,
-        artist=ArtistRef(id=artist.id, name=artist.name),
+        artist=ArtistRef(id=artist.id, name=artist.name, artist_type=artist.artist_type),
         release_type=album.release_type,
         release_date=album.release_date,
         track_count=album.track_count,
         cover_image_url=album.cover_image_url,
+        cover_image_source=cover_source(album.cover_image_url),
+        spotify_url=(
+            f"https://open.spotify.com/album/{album.spotify_album_id}"
+            if album.spotify_album_id
+            else None
+        ),
+        musicbrainz_url=(
+            f"https://musicbrainz.org/release-group/{album.musicbrainz_release_group_id}"
+            if album.musicbrainz_release_group_id
+            else None
+        ),
+        catalog_synced_at=album.catalog_synced_at,
         spotify_popularity=popularity,
     )
 
@@ -263,7 +291,7 @@ def album_details(
         base = dict(
             id=album.id,
             title=album.title,
-            artist=ArtistRef(id=artist.id, name=artist.name),
+            artist=ArtistRef(id=artist.id, name=artist.name, artist_type=artist.artist_type),
             release_type=album.release_type,
             release_date=album.release_date,
             track_count=album.track_count,

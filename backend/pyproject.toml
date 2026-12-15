@@ -38,6 +38,7 @@ addopts = "-ra"
 markers = [
     "db: requires a PostgreSQL test database (TEST_DATABASE_URL)",
     "live: calls the real Spotify/YouTube APIs; skipped without credentials in .env",
+    "e2e: read-only checks against the running local stack and real database",
 ]
 
 [tool.ruff]

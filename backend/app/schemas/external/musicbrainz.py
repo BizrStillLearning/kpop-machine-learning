@@ -108,6 +108,11 @@ class MBMedium(_MB):
     tracks: list[MBTrack] = Field(default_factory=list)
 
 
+class MBCoverArtArchive(_MB):
+    front: bool = False
+    artwork: bool = False
+
+
 class MBRelease(_MB):
     id: str
     title: str
@@ -117,6 +122,10 @@ class MBRelease(_MB):
     barcode: str | None = None
     media: list[MBMedium] = Field(default_factory=list)
     relations: list[MBRelation] = Field(default_factory=list)
+    # Present on browse requests with inc=release-groups / artist-credits.
+    release_group: MBReleaseGroup | None = Field(default=None, alias="release-group")
+    artist_credit: list[MBArtistCredit] = Field(default_factory=list, alias="artist-credit")
+    cover_art_archive: MBCoverArtArchive | None = Field(default=None, alias="cover-art-archive")
 
     @property
     def track_count(self) -> int:

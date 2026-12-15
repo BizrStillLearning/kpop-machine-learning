@@ -69,12 +69,13 @@ Cron (GitHub Actions atau PaaS Cron — `PENDING`) cukup memanggil:
 ```bash
 alembic upgrade head            # saat rilis
 kpop jobs run catalog_sync            # mis. mingguan: grup K-pop + member (MusicBrainz, ±12 menit)
+kpop jobs run album_catalog_sync      # setelah catalog_sync: album + artwork (±1 jam)
 kpop jobs run spotify_catalog_sync    # setelah catalog_sync: tautan Spotify (butuh kredensial)
 kpop jobs run musicbrainz_sync  # mis. harian
 kpop jobs run spotify_snapshot  # harian
 kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
 ```
-Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`. **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**
+Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `album_catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`. **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**
 
 ---
 
@@ -103,16 +104,17 @@ Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog
 
 ## 5. Lingkungan Lokal & Prasyarat Operasional
 
-Belum ada deployment *production*. Langkah menjalankan lokal (Windows 11), daftar URL, troubleshooting, dan checklist uji manual ada di [DEVELOPMENT_GUIDE.md §10](DEVELOPMENT_GUIDE.md).
+Belum ada deployment *production*. Langkah menjalankan lokal (Windows 11), daftar URL, dan troubleshooting ada di [README.md](../README.md#menjalankan-aplikasi-secara-lokal-windows-11); versi rinci dan checklist uji manual di [DEVELOPMENT_GUIDE.md §10](DEVELOPMENT_GUIDE.md).
 
-| Aspek | Lokal (terverifikasi 14 Des 2026) | Production (`PENDING` provider) |
+| Aspek | Lokal (terverifikasi 15 Des 2026) | Production (`PENDING` provider) |
 | :--- | :--- | :--- |
 | Runtime | Python 3.13 (min 3.11), Node 24 (min 20), Docker Desktop | Sama; PostgreSQL terkelola 16+ |
 | Database | `kpop-postgres` (Docker) di `localhost:5433` | `DATABASE_URL` dengan `sslmode=require` |
-| Migrasi | `alembic upgrade head` (head `0002`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
-| Data awal | `kpop ingest catalog` (MusicBrainz); tidak ada seed bawaan | Job `catalog_sync` terjadwal |
+| Migrasi | `alembic upgrade head` (head `0003`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
+| Data awal | `kpop ingest catalog` lalu `kpop ingest albums` (MusicBrainz + Cover Art Archive); tidak ada seed bawaan | Job `catalog_sync` lalu `album_catalog_sync` terjadwal |
 | Secret | `.env` di root repo (gitignored) | *Secret manager* provider; jangan di image/repo |
-| Frontend → backend | `NEXT_PUBLIC_API_BASE_URL` + `ALLOWED_ORIGINS` harus cocok | Sama, dengan domain HTTPS |
+| Frontend | `npm run dev` di http://localhost:3000 (port tetap; gagal bila port dipakai program lain) | `npm run build` lalu `npm run start` di balik HTTPS |
+| Frontend → backend | `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`) + `ALLOWED_ORIGINS` (default `http://localhost:3000`) harus cocok | Sama, dengan domain HTTPS |
 
 **Error integrasi yang perlu dipantau:**
 - Spotify `400 invalid_client`: credential salah atau sudah di-*rotate*; perbarui secret lalu restart.

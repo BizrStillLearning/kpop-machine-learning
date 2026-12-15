@@ -1,4 +1,5 @@
 import type {
+  AlbumDetail,
   AlbumSummary,
   ApiErrorBody,
   CompareResponse,
@@ -92,6 +93,9 @@ function query(params: Record<string, string | number | boolean | undefined | nu
 export interface ListAlbumsParams {
   search?: string;
   artist_id?: string;
+  artist?: string;
+  release_year?: number;
+  release_type?: "album" | "ep" | "single" | "other";
   page?: number;
   limit?: number;
   sort_by?: "release_date" | "spotify_popularity";
@@ -103,6 +107,7 @@ export interface ListGroupsParams {
   generation?: Generation;
   group_category?: GroupCategory;
   status?: "active" | "disbanded";
+  has_albums?: boolean;
   sort_by?: "name" | "debut_year";
   order?: "asc" | "desc";
   page?: number;
@@ -114,6 +119,9 @@ export const api = {
 
   listAlbums: (params: ListAlbumsParams, signal?: AbortSignal) =>
     request<Paginated<AlbumSummary>>(`/api/v1/albums${query({ ...params })}`, { signal }),
+
+  getAlbum: (id: string, signal?: AbortSignal) =>
+    request<AlbumDetail>(`/api/v1/albums/${encodeURIComponent(id)}`, { signal }),
 
   compareAlbums: (albumIds: string[], signal?: AbortSignal) =>
     request<CompareResponse>("/api/v1/albums/compare", {

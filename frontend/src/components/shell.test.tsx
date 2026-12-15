@@ -14,8 +14,8 @@ describe("SiteHeader (responsive navigation)", () => {
   it("marks the active page and hides desktop nav on small screens", () => {
     render(<SiteHeader />);
     const desktop = screen.getByRole("navigation", { name: "Navigasi utama" });
-    expect(desktop).toHaveClass("hidden", "md:block");
-    expect(screen.getByRole("link", { name: "Top Albums Bulan Ini" })).toHaveAttribute(
+    expect(desktop).toHaveClass("hidden", "lg:block");
+    expect(screen.getByRole("link", { name: "Top Albums" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -25,7 +25,7 @@ describe("SiteHeader (responsive navigation)", () => {
     const user = userEvent.setup();
     render(<SiteHeader />);
     const toggle = screen.getByRole("button", { name: "Buka menu" });
-    expect(toggle).toHaveClass("md:hidden");
+    expect(toggle).toHaveClass("lg:hidden");
     expect(screen.queryByRole("navigation", { name: "Navigasi seluler" })).not.toBeInTheDocument();
     await user.click(toggle);
     expect(screen.getByRole("navigation", { name: "Navigasi seluler" })).toBeInTheDocument();

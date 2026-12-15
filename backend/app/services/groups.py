@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.orm import Session
@@ -55,6 +56,8 @@ class GroupListParams:
     generation: str | None = None
     group_category: str | None = None
     status: str | None = None
+    spotify_linked: bool | None = None
+    has_albums: bool | None = None
     sort_by: str = "name"
     order: str = "asc"
     page: int = 1
@@ -79,7 +82,7 @@ def _current_members_subquery():  # type: ignore[no-untyped-def]
     )
 
 
-def _summary(artist: Artist, members: int | None) -> GroupSummary:
+def _summary(artist: Artist, members: int | None, cover: str | None = None) -> GroupSummary:
     return GroupSummary(
         id=artist.id,
         name=artist.name,
@@ -94,6 +97,19 @@ def _summary(artist: Artist, members: int | None) -> GroupSummary:
         current_member_count=members or 0,
         spotify_artist_id=artist.spotify_artist_id,
         youtube_channel_id=artist.youtube_channel_id,
+        latest_album_cover_url=cover,
+    )
+
+
+def _latest_cover() -> Any:
+    """Artwork of the group's own most recent album that has one (never another group's)."""
+    return (
+        select(Album.cover_image_url)
+        .where(Album.artist_id == Artist.id, Album.cover_image_url.is_not(None))
+        .order_by(Album.release_date.desc().nulls_last(), Album.id)
+        .limit(1)
+        .correlate(Artist)
+        .scalar_subquery()
     )
 
 
@@ -112,12 +128,20 @@ def list_groups(session: Session, params: GroupListParams) -> PaginatedGroups:
         filters.append(_generation_filter(params.generation))
     if params.group_category:
         filters.append(Artist.group_category == params.group_category)
+    if params.spotify_linked is not None:
+        sp = Artist.spotify_artist_id
+        filters.append(sp.is_not(None) if params.spotify_linked else sp.is_(None))
+    if params.has_albums is not None:
+        exists = select(Album.id).where(Album.artist_id == Artist.id).exists()
+        filters.append(exists if params.has_albums else ~exists)
     if params.status == "active":
         filters.append(Artist.ended.is_(False))
     elif params.status == "disbanded":
         filters.append(Artist.ended.is_(True))
 
-    base = select(Artist, counts.c.n).outerjoin(counts, counts.c.group_id == Artist.id)
+    base = select(Artist, counts.c.n, _latest_cover()).outerjoin(
+        counts, counts.c.group_id == Artist.id
+    )
     base = base.where(*filters)
     total = session.execute(
         select(func.count()).select_from(base.with_only_columns(Artist.id).subquery())
@@ -134,7 +158,7 @@ def list_groups(session: Session, params: GroupListParams) -> PaginatedGroups:
         limit=params.limit,
         total_items=total,
         total_pages=math.ceil(total / params.limit) if total else 0,
-        items=[_summary(a, n) for a, n in rows],
+        items=[_summary(a, n, cover) for a, n, cover in rows],
     )
 
 

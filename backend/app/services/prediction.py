@@ -255,7 +255,7 @@ def predict_sales(
         album=PredictedAlbum(
             id=album.id,
             title=album.title,
-            artist=ArtistRef(id=artist.id, name=artist.name),
+            artist=ArtistRef(id=artist.id, name=artist.name, artist_type=artist.artist_type),
             release_type=album.release_type,
             release_date=album.release_date,
         ),

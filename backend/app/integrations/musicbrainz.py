@@ -156,5 +156,26 @@ class MusicBrainzClient:
             if not page.releases or offset >= page.release_count:
                 return releases
 
+    def iter_artist_releases(self, artist_mbid: str, types: list[str]) -> Iterator[MBRelease]:
+        """Official releases credited to an artist, with release group, tracks, URL relations and
+        Cover Art Archive flags in one paged browse (MusicBrainz may return < PAGE_SIZE items
+        per page when tracks are included, so paging follows the returned count)."""
+        offset = 0
+        while True:
+            params: dict[str, Any] = {
+                "artist": artist_mbid,
+                "status": "official",
+                "inc": "release-groups+media+recordings+url-rels+artist-credits",
+                "limit": PAGE_SIZE,
+                "offset": offset,
+            }
+            if types:
+                params["type"] = "|".join(types)
+            page: MBReleaseBrowse = self._parse(MBReleaseBrowse, self._get("release", params))
+            yield from page.releases
+            offset += len(page.releases)
+            if not page.releases or offset >= page.release_count:
+                return
+
     def get_release(self, mbid: str) -> MBRelease:
         return self._parse(MBRelease, self._get(f"release/{mbid}", {"inc": "recordings+url-rels"}))

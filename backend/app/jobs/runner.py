@@ -95,6 +95,17 @@ def _catalog_sync(ctx: JobContext) -> dict[str, Any]:
     return _ingestion_detail(result) | {"discovered": result.discovered}
 
 
+def _album_catalog_sync(ctx: JobContext) -> dict[str, Any]:
+    from app.ingestion.album_catalog import AlbumCatalogIngestion
+    from app.integrations.musicbrainz import MusicBrainzClient
+
+    if ctx.dry_run:
+        return {"would_sync_groups": len(catalog_group_mbids(ctx.factory))}
+    client = ctx.clients.get("musicbrainz") or MusicBrainzClient(ctx.settings)
+    result = AlbumCatalogIngestion(client, ctx.factory, ctx.settings.release_types).run()
+    return _ingestion_detail(result) | {"albums": result.albums, "groups": result.groups}
+
+
 def _spotify_catalog_sync(ctx: JobContext) -> dict[str, Any]:
     from app.ingestion.spotify_catalog import SpotifyCatalogSync
     from app.integrations.spotify import SpotifyClient
@@ -187,6 +198,11 @@ JOBS: dict[str, JobSpec] = {
         ),
         JobSpec(
             "catalog_sync", "Import/refresh K-pop groups + members (MusicBrainz)", _catalog_sync
+        ),
+        JobSpec(
+            "album_catalog_sync",
+            "Albums + Cover Art Archive covers for catalog groups (MusicBrainz)",
+            _album_catalog_sync,
         ),
         JobSpec(
             "spotify_catalog_sync",

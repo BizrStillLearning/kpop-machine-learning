@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { api } from "@/lib/api";
 import {
   formatDate,
@@ -8,15 +10,17 @@ import {
   GENERATION_LABEL,
   GROUP_CATEGORY_LABEL,
   GROUP_STATUS_LABEL,
-  RELEASE_TYPE_LABEL,
 } from "@/lib/format";
-import type { GroupDetail, GroupYouTubeResponse } from "@/lib/types";
-import { useApi } from "@/lib/use-api";
+import type { AlbumSummary, GroupDetail, GroupYouTubeResponse, Paginated } from "@/lib/types";
+import { type AsyncState, useApi } from "@/lib/use-api";
+
+import { AlbumCard } from "../cards";
 
 import {
   AlbumCover,
   Badge,
   Card,
+  CardGridSkeleton,
   EmptyState,
   ErrorState,
   LoadingRows,
@@ -48,8 +52,13 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
   );
 }
 
+type AlbumsState = AsyncState<Paginated<AlbumSummary>> & { reload: () => void };
+
 export function GroupDetailView({ id }: { id: string }) {
   const group = useApi(`group:${id}`, (signal) => api.getGroup(id, signal));
+  const albums = useApi(`group-albums:${id}`, (signal) =>
+    api.listAlbums({ artist_id: id, limit: 100, sort_by: "release_date" }, signal),
+  );
   if (group.status === "error") {
     return (
       <ErrorState
@@ -63,52 +72,91 @@ export function GroupDetailView({ id }: { id: string }) {
   const g = group.data;
   return (
     <div className="space-y-6">
-      <GroupHeader g={g} />
+      <GroupHero
+        g={g}
+        cover={g.image_url ?? albums.data?.items.find((a) => a.cover_image_url)?.cover_image_url}
+      />
+      <AlbumsCard groupId={g.id} groupName={g.name} albums={albums} />
       <div className="grid gap-6 lg:grid-cols-2">
         <MembersCard g={g} />
         <LinksCard g={g} />
       </div>
-      <AlbumsCard groupId={g.id} />
       <YouTubeCard groupId={g.id} />
     </div>
   );
 }
 
-function GroupHeader({ g }: { g: GroupDetail }) {
+function PlatformLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <header className="flex flex-wrap items-start gap-4">
-      <AlbumCover src={g.image_url} title={g.name} size="lg" />
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{g.name}</h1>
-        {g.aliases.length ? (
-          <p className="text-sm text-slate-600">Nama lain: {g.aliases.join(", ")}</p>
-        ) : null}
-        <div className="flex flex-wrap gap-1">
-          {g.generation ? <Badge tone="brand">{GENERATION_LABEL[g.generation]}</Badge> : null}
-          {g.group_category ? (
-            <Badge>{GROUP_CATEGORY_LABEL[g.group_category]}</Badge>
-          ) : (
-            <Badge tone="muted">Tipe belum terverifikasi</Badge>
-          )}
-          <Badge tone={g.status === "active" ? "success" : "muted"}>
-            {GROUP_STATUS_LABEL[g.status]}
-          </Badge>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-11 items-center rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/25 transition-colors hover:bg-white/20"
+    >
+      {children}
+      <span className="sr-only"> (membuka tab baru)</span>
+    </a>
+  );
+}
+
+function GroupHero({ g, cover }: { g: GroupDetail; cover: string | null | undefined }) {
+  const current = g.members.filter((m) => m.membership_status === "current").length;
+  const stats: [string, React.ReactNode][] = [
+    ["Debut", formatDate(g.debut_date) ?? g.debut_year ?? <Missing />],
+    ["Label / agensi", g.agency_name ?? <Missing />],
+    ["Member aktif", g.members.length ? current : <Missing />],
+    ["Album & EP", g.album_count],
+  ];
+  return (
+    <header className="relative overflow-hidden rounded-3xl bg-ink text-white shadow-lift">
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgb(108_59_206/0.55),transparent_55%),radial-gradient(circle_at_85%_90%,rgb(255_46_136/0.3),transparent_50%)]"
+      />
+      <div className="relative grid gap-6 p-6 sm:p-8 md:grid-cols-[auto_1fr] md:items-center">
+        <div className="w-40 sm:w-48">
+          <AlbumCover src={cover ?? null} title={`${g.name} (artwork album terbaru)`} size="fill" />
         </div>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-slate-500">Debut</dt>
-          <dd>{formatDate(g.debut_date) ?? g.debut_year ?? <Missing />}</dd>
-          <dt className="text-slate-500">Label / agensi</dt>
-          <dd>{g.agency_name ?? <Missing />}</dd>
-          <dt className="text-slate-500">Negara</dt>
-          <dd>{g.country ?? <Missing />}</dd>
-          {g.disambiguation ? (
-            <>
-              <dt className="text-slate-500">Deskripsi</dt>
-              <dd>{g.disambiguation}</dd>
-            </>
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {g.generation ? <Badge tone="brand">{GENERATION_LABEL[g.generation]}</Badge> : null}
+            {g.group_category ? (
+              <Badge tone="accent">{GROUP_CATEGORY_LABEL[g.group_category]}</Badge>
+            ) : (
+              <Badge tone="muted">Tipe belum terverifikasi</Badge>
+            )}
+            <Badge tone={g.status === "active" ? "success" : "muted"}>
+              {GROUP_STATUS_LABEL[g.status]}
+            </Badge>
+          </div>
+          <h1 className="font-display text-4xl tracking-wide sm:text-5xl">{g.name}</h1>
+          {g.aliases.length ? (
+            <p className="text-sm text-brand-200">Nama lain: {g.aliases.join(", ")}</p>
           ) : null}
-        </dl>
-        <p className="text-xs text-slate-500">{g.generation_note}</p>
+          {g.disambiguation ? <p className="text-sm text-slate-300">{g.disambiguation}</p> : null}
+          <dl className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
+            {stats.map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-white/5 px-3 py-2 ring-1 ring-white/10">
+                <dt className="text-xs text-slate-300">{label}</dt>
+                <dd className="mt-0.5 truncate font-semibold text-white [&_span]:text-slate-300">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {g.spotify ? <PlatformLink href={g.spotify.url}>Spotify</PlatformLink> : null}
+            {g.youtube ? <PlatformLink href={g.youtube.url}>YouTube</PlatformLink> : null}
+            {g.sources.official_url ? (
+              <PlatformLink href={g.sources.official_url}>Situs resmi</PlatformLink>
+            ) : null}
+            {g.sources.musicbrainz_url ? (
+              <PlatformLink href={g.sources.musicbrainz_url}>MusicBrainz</PlatformLink>
+            ) : null}
+          </div>
+          <p className="text-xs text-slate-400">{g.generation_note}</p>
+        </div>
       </div>
     </header>
   );
@@ -118,8 +166,8 @@ function MembersCard({ g }: { g: GroupDetail }) {
   const current = g.members.filter((m) => m.membership_status === "current");
   const former = g.members.filter((m) => m.membership_status === "former");
   return (
-    <Card className="p-4">
-      <h2 className="font-semibold text-slate-900">Member</h2>
+    <Card className="p-5">
+      <h2 className="font-display text-xl tracking-wide text-ink">Member</h2>
       <p className="mt-1 text-xs text-slate-500">
         Nama sesuai MusicBrainz (umumnya nama panggung). Posisi dan nama asli tidak ditampilkan
         karena belum tersedia dari sumber terverifikasi.
@@ -161,8 +209,8 @@ function MembersCard({ g }: { g: GroupDetail }) {
 
 function LinksCard({ g }: { g: GroupDetail }) {
   return (
-    <Card className="space-y-3 p-4 text-sm">
-      <h2 className="font-semibold text-slate-900">Tautan & sumber</h2>
+    <Card className="space-y-3 p-5 text-sm">
+      <h2 className="font-display text-xl tracking-wide text-ink">Tautan & sumber</h2>
       <div>
         <p className="text-slate-500">Spotify</p>
         {g.spotify ? (
@@ -207,46 +255,60 @@ function LinksCard({ g }: { g: GroupDetail }) {
   );
 }
 
-function AlbumsCard({ groupId }: { groupId: string }) {
-  const albums = useApi(`group-albums:${groupId}`, (signal) =>
-    api.listAlbums({ artist_id: groupId, limit: 50, sort_by: "release_date" }, signal),
-  );
+function AlbumsCard({
+  groupId,
+  groupName,
+  albums,
+}: {
+  groupId: string;
+  groupName: string;
+  albums: AlbumsState;
+}) {
   return (
-    <Card className="p-4">
-      <h2 className="font-semibold text-slate-900">Album</h2>
+    <section aria-labelledby="group-albums">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="group-albums" className="font-display text-2xl tracking-wide text-ink">
+            Diskografi{albums.data ? ` (${albums.data.total_items})` : ""}
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Hanya rilisan dengan grup ini sebagai artis utama (album solo member tidak dicampur).
+          </p>
+        </div>
+        <Link
+          href={`/albums?artist_id=${groupId}&artist_name=${encodeURIComponent(groupName)}`}
+          className="rounded-full px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+        >
+          Buka di Katalog Album <span aria-hidden>→</span>
+        </Link>
+      </div>
       {albums.status === "error" ? (
         <ErrorState message={albums.error.message} onRetry={albums.reload} />
       ) : !albums.data ? (
-        <LoadingRows rows={3} label="Memuat album" />
+        <CardGridSkeleton count={5} label="Memuat album" />
       ) : albums.data.items.length === 0 ? (
         <EmptyState title="Belum ada album">
-          Album diambil terpisah: jalankan <code>kpop ingest musicbrainz --from-catalog</code>.
+          MusicBrainz belum memiliki album/EP resmi untuk grup ini, atau album belum di-ingest (
+          <code>kpop ingest albums</code>).
         </EmptyState>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
           {albums.data.items.map((a) => (
-            <li key={a.id} className="flex items-center gap-3">
-              <AlbumCover src={a.cover_image_url} title={a.title} size="sm" />
-              <div className="min-w-0 text-sm">
-                <p className="truncate font-medium text-slate-900">{a.title}</p>
-                <p className="text-slate-500">
-                  {(a.release_type && RELEASE_TYPE_LABEL[a.release_type]) ?? a.release_type ?? ""}
-                  {a.release_date ? ` · ${formatDate(a.release_date)}` : ""}
-                </p>
-              </div>
+            <li key={a.id}>
+              <AlbumCard album={a} />
             </li>
           ))}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }
 
 function YouTubeCard({ groupId }: { groupId: string }) {
   const yt = useApi(`group-youtube:${groupId}`, (signal) => api.groupYouTube(groupId, signal));
   return (
-    <Card className="p-4">
-      <h2 className="font-semibold text-slate-900">Video YouTube</h2>
+    <Card className="p-5">
+      <h2 className="font-display text-xl tracking-wide text-ink">Video YouTube</h2>
       {yt.status === "error" ? (
         <ErrorState message={yt.error.message} onRetry={yt.reload} />
       ) : !yt.data ? (
