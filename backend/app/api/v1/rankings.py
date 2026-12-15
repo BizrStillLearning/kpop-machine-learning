@@ -19,7 +19,12 @@ from app.schemas.api import (
     RankingRunOut,
 )
 from app.services.catalog import summaries_by_id
-from app.services.ranking import current_period_month, latest_run, pending_decisions
+from app.services.ranking import (
+    current_period_month,
+    data_readiness,
+    latest_run,
+    pending_decisions,
+)
 
 router = APIRouter(prefix="/rankings", tags=["rankings"])
 MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
@@ -124,6 +129,7 @@ def monthly_ranking(
             ranking_engine="BLOCKED_PENDING_DECISIONS" if pending else "READY",
             pending_decisions=pending,
             notes=notes,
+            data_readiness=data_readiness(session, settings, period, run),
         ),
         main_ranking=_page(session, run, "COMPLETE", page, limit)
         if run

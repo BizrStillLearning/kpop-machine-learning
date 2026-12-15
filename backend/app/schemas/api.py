@@ -226,11 +226,45 @@ class Methodology(BaseModel):
     sources: list[str] = ["Spotify Web API", "YouTube Data API v3"]
 
 
+BlockingReason = Literal[
+    "RANKING_DECISIONS_PENDING",
+    "SCHEDULER_JOB_DISABLED",
+    "SPOTIFY_NOT_CONFIGURED",
+    "NO_VALID_SPOTIFY_METRICS",
+    "YOUTUBE_PENDING_COMPLIANCE",
+    "NO_COMPLETE_DATA",
+    "NOT_CALCULATED",
+]
+
+
+class RankingDataReadiness(BaseModel):
+    """Counts from the database for the requested period; explains why a ranking is empty."""
+
+    albums_total: int
+    albums_spotify_linked: int
+    albums_with_valid_spotify: int = Field(description="VALID Spotify popularity in the period.")
+    albums_with_youtube_metrics: int = Field(description="Stored YouTube views in the period.")
+    albums_with_both_sources: int
+    albums_with_one_source: int
+    albums_with_primary_video: int
+    ranking_runs_total: int
+    latest_available_period: str | None = Field(
+        description="Most recent month with a stored ranking run (any month)."
+    )
+    spotify_configured: bool
+    last_spotify_snapshot_at: datetime | None
+    scheduler_job_enabled: bool = Field(
+        description="Whether monthly_ranking is listed in SCHEDULER_ENABLED_JOBS."
+    )
+    blocking_reasons: list[BlockingReason]
+
+
 class RankingAvailability(BaseModel):
     youtube_integration: Literal["ENABLED", "DISABLED_PENDING_COMPLIANCE"]
     ranking_engine: Literal["READY", "BLOCKED_PENDING_DECISIONS"]
     pending_decisions: list[str]
     notes: list[str]
+    data_readiness: RankingDataReadiness | None = None
 
 
 class MonthlyRankingResponse(BaseModel):

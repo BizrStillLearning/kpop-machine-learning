@@ -6,7 +6,13 @@ import { useState } from "react";
 
 import { api } from "@/lib/api";
 import { currentMonth, formatDateTime, formatMonth, formatScore } from "@/lib/format";
-import type { MonthlyRankingResponse, Paginated, RankingItem } from "@/lib/types";
+import type {
+  MonthlyRankingResponse,
+  Paginated,
+  RankingBlockingReason,
+  RankingDataReadiness,
+  RankingItem,
+} from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 import {
@@ -27,6 +33,19 @@ type StatusFilter = "" | "mtd" | "finalized";
 const PAGE_SIZE = 20;
 
 const SOURCE_LABEL = { spotify: "Spotify", youtube: "YouTube" } as const;
+
+const BLOCKING_REASON_LABEL: Record<RankingBlockingReason, string> = {
+  RANKING_DECISIONS_PENDING:
+    "Keputusan metodologi (penanganan nilai seri, ukuran kohort minimum, sinyal Spotify) masih PENDING, sehingga perhitungan diblokir.",
+  SCHEDULER_JOB_DISABLED:
+    "Job monthly_ranking tidak ada di SCHEDULER_ENABLED_JOBS, sehingga tidak ada perhitungan otomatis maupun manual.",
+  SPOTIFY_NOT_CONFIGURED: "Credential Spotify belum dikonfigurasi di backend.",
+  NO_VALID_SPOTIFY_METRICS: "Belum ada metrik Spotify valid untuk periode ini.",
+  YOUTUBE_PENDING_COMPLIANCE:
+    "Integrasi YouTube dinonaktifkan sampai tinjauan kepatuhan selesai (PENDING).",
+  NO_COMPLETE_DATA: "Tidak ada album dengan data Spotify dan YouTube yang lengkap.",
+  NOT_CALCULATED: "Ranking belum pernah dihitung untuk periode ini.",
+};
 
 export function RankingsView({ initialMonth }: { initialMonth?: string }) {
   const [month, setMonth] = useState(initialMonth ?? currentMonth());
@@ -109,6 +128,11 @@ export function RankingsView({ initialMonth }: { initialMonth?: string }) {
             resetPage();
           }}
           onPage={setPage}
+          onMonth={(m) => {
+            setMonth(m);
+            setStatus("");
+            resetPage();
+          }}
         />
       )}
     </div>
@@ -121,13 +145,17 @@ function RankingContent({
   loading,
   onTab,
   onPage,
+  onMonth,
 }: {
   data: MonthlyRankingResponse;
   tab: Tab;
   loading: boolean;
   onTab: (t: Tab) => void;
   onPage: (p: number) => void;
+  onMonth: (month: string) => void;
 }) {
+  const readiness = data.availability.data_readiness;
+  const latest = readiness?.latest_available_period;
   const { availability, ranking_run: run } = data;
   const youtubeDisabled = availability.youtube_integration === "DISABLED_PENDING_COMPLIANCE";
   const list = tab === "main" ? data.main_ranking : data.partial_ranking;
@@ -151,6 +179,8 @@ function RankingContent({
           ) : null}
         </Notice>
       ) : null}
+
+      {readiness ? <DataReadiness readiness={readiness} period={data.period_month} /> : null}
 
       <RunMetadata data={data} />
 
@@ -193,8 +223,19 @@ function RankingContent({
 
       {!run ? (
         <EmptyState title={`Belum ada ranking untuk ${formatMonth(data.period_month)}`}>
-          Ranking belum dihitung untuk periode ini. Tidak ada peringkat yang ditampilkan sampai
-          perhitungan sah tersedia.
+          <p>
+            Ranking belum dihitung untuk periode ini. Tidak ada peringkat yang ditampilkan sampai
+            perhitungan sah tersedia.
+          </p>
+          {latest && latest !== data.period_month ? (
+            <button
+              type="button"
+              onClick={() => onMonth(latest)}
+              className="mt-3 inline-flex min-h-11 items-center rounded-full bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600"
+            >
+              Lihat ranking terakhir ({formatMonth(latest)})
+            </button>
+          ) : null}
         </EmptyState>
       ) : !list || list.items.length === 0 ? (
         <EmptyState title={tab === "main" ? "Main Ranking kosong" : "Partial Ranking kosong"}>
@@ -210,6 +251,61 @@ function RankingContent({
 
       <Methodology data={data} />
     </div>
+  );
+}
+
+function DataReadiness({
+  readiness: r,
+  period,
+}: {
+  readiness: RankingDataReadiness;
+  period: string;
+}) {
+  const stats: [string, number][] = [
+    ["Album di katalog", r.albums_total],
+    ["Tertaut ke Spotify", r.albums_spotify_linked],
+    ["Metrik Spotify valid", r.albums_with_valid_spotify],
+    ["Metrik YouTube", r.albums_with_youtube_metrics],
+    ["Data lengkap (kedua sumber)", r.albums_with_both_sources],
+    ["Hanya satu sumber", r.albums_with_one_source],
+    ["Video YouTube tertaut", r.albums_with_primary_video],
+    ["Ranking run tersimpan", r.ranking_runs_total],
+  ];
+  return (
+    <Card className="p-5" aria-labelledby="ranking-readiness">
+      <h2 id="ranking-readiness" className="font-display text-xl tracking-wide text-ink">
+        Kesiapan data {formatMonth(period)}
+      </h2>
+      <p className="mt-1 text-xs text-slate-500">
+        Angka langsung dari database untuk periode ini. Album tanpa metrik tidak diberi nilai nol.
+      </p>
+      <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stats.map(([label, value]) => (
+          <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
+            <dt className="text-xs text-slate-500">{label}</dt>
+            <dd className="text-lg font-semibold tabular-nums text-ink">
+              {value.toLocaleString("id-ID")}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs text-slate-500">
+        Snapshot Spotify terakhir yang berhasil:{" "}
+        {formatDateTime(r.last_spotify_snapshot_at) ?? "belum pernah"}
+        {" · "}Periode ranking terakhir:{" "}
+        {r.latest_available_period ? formatMonth(r.latest_available_period) : "belum ada"}
+      </p>
+      {r.blocking_reasons.length ? (
+        <div className="mt-3">
+          <h3 className="text-sm font-medium text-slate-700">Penyebab ranking belum tersedia</h3>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-700">
+            {r.blocking_reasons.map((reason) => (
+              <li key={reason}>{BLOCKING_REASON_LABEL[reason] ?? reason}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </Card>
   );
 }
 

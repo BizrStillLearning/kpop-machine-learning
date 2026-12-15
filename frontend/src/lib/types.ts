@@ -140,6 +140,7 @@ export interface MonthlyRankingResponse {
     ranking_engine: "READY" | "BLOCKED_PENDING_DECISIONS";
     pending_decisions: string[];
     notes: string[];
+    data_readiness?: RankingDataReadiness | null;
   };
   main_ranking: Paginated<RankingItem>;
   partial_ranking: Paginated<RankingItem> | null;
@@ -347,4 +348,30 @@ export interface GroupYouTubeResponse {
   cached_until: string | null;
   disclaimer: string;
   attribution: string;
+}
+
+export type RankingBlockingReason =
+  | "RANKING_DECISIONS_PENDING"
+  | "SCHEDULER_JOB_DISABLED"
+  | "SPOTIFY_NOT_CONFIGURED"
+  | "NO_VALID_SPOTIFY_METRICS"
+  | "YOUTUBE_PENDING_COMPLIANCE"
+  | "NO_COMPLETE_DATA"
+  | "NOT_CALCULATED";
+
+/** Real database counts for the requested period (see backend `RankingDataReadiness`). */
+export interface RankingDataReadiness {
+  albums_total: number;
+  albums_spotify_linked: number;
+  albums_with_valid_spotify: number;
+  albums_with_youtube_metrics: number;
+  albums_with_both_sources: number;
+  albums_with_one_source: number;
+  albums_with_primary_video: number;
+  ranking_runs_total: number;
+  latest_available_period: string | null;
+  spotify_configured: boolean;
+  last_spotify_snapshot_at: string | null;
+  scheduler_job_enabled: boolean;
+  blocking_reasons: RankingBlockingReason[];
 }
