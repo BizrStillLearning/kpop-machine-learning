@@ -61,6 +61,11 @@ class AlbumSummary(BaseModel):
 
     id: uuid.UUID
     title: str
+    title_disambiguation: str | None = Field(
+        default=None,
+        description="MusicBrainz release-group disambiguation (e.g. 'Japanese version'); "
+        "not part of the official title.",
+    )
     artist: ArtistRef
     release_type: str | None
     release_date: date | None
@@ -134,6 +139,11 @@ class SourceIds(BaseModel):
 class AlbumComparisonItem(BaseModel):
     id: uuid.UUID
     title: str
+    title_disambiguation: str | None = Field(
+        default=None,
+        description="MusicBrainz release-group disambiguation (e.g. 'Japanese version'); "
+        "not part of the official title.",
+    )
     artist: ArtistRef
     release_type: str | None
     release_date: date | None
@@ -251,6 +261,32 @@ YOUTUBE_CHANNEL_NOTE = (
 
 Generation = Literal["gen3", "gen4", "gen5"]
 GroupCategoryOut = Literal["boy_group", "girl_group", "coed_group"]
+# disbanded: MusicBrainz records an end of the group. no_end_recorded: MusicBrainz records no end
+# (the group may be active or on hiatus; MusicBrainz does not model hiatus). unknown: no data.
+GroupStatusOut = Literal["disbanded", "no_end_recorded", "unknown"]
+# SOURCE_REPORTED: stated by the source (MusicBrainz, community-maintained), not checked against
+# official agency/artist sources. INFERRED: derived by this app. MISSING: no value.
+# No catalog field is officially verified yet, so there is no "VERIFIED" value.
+Verification = Literal["SOURCE_REPORTED", "INFERRED", "MISSING"]
+METADATA_NOTE = (
+    "No catalog field has been verified against official agency or artist sources. "
+    "SOURCE_REPORTED = as recorded in MusicBrainz; INFERRED = derived by this app."
+)
+
+
+class FieldProvenance(BaseModel):
+    verification: Verification
+    source: str | None = Field(description="e.g. musicbrainz_life_span, musicbrainz_tag")
+
+
+class LabelRelationOut(BaseModel):
+    name: str = Field(description="Label name as recorded in MusicBrainz.")
+    musicbrainz_label_id: str
+    musicbrainz_url: str
+    relation_type: str = Field(description="MusicBrainz relation, e.g. 'recording contract'.")
+    begin: str | None
+    end: str | None
+    relation_status: Literal["current", "former"]
 
 
 class GroupSummary(BaseModel):
@@ -259,14 +295,19 @@ class GroupSummary(BaseModel):
     aliases: list[str]
     generation: Generation | None
     group_category: GroupCategoryOut | None = Field(
-        description="From the MusicBrainz disambiguation text only; null when not stated."
+        description="From MusicBrainz disambiguation text, else agreeing community tags."
     )
     debut_year: int | None
     country: str | None
-    agency_name: str | None = Field(
-        description="Earliest active MusicBrainz 'recording contract' label (agency proxy)."
+    current_labels: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Labels with a current MusicBrainz 'recording contract' (alphabetical). A recording "
+            "label is not necessarily the management agency."
+        ),
     )
-    status: Literal["active", "disbanded", "unknown"]
+    status: GroupStatusOut
+    provenance: dict[str, FieldProvenance] = Field(default_factory=dict)
     image_url: str | None
     current_member_count: int
     spotify_artist_id: str | None
@@ -284,6 +325,7 @@ class PaginatedGroups(BaseModel):
     items: list[GroupSummary]
     generation_note: str = GENERATION_NOTE
     source_note: str = CATALOG_SOURCE_NOTE
+    metadata_note: str = METADATA_NOTE
 
 
 class GroupMember(BaseModel):
@@ -322,6 +364,7 @@ class GroupDetail(GroupSummary):
     disambiguation: str | None
     debut_date: date | None
     members: list[GroupMember]
+    label_relations: list[LabelRelationOut] = Field(default_factory=list)
     album_count: int
     spotify: SpotifyArtistLink | None
     youtube: YouTubeChannelLink | None
@@ -329,6 +372,7 @@ class GroupDetail(GroupSummary):
     updated_at: datetime
     generation_note: str = GENERATION_NOTE
     source_note: str = CATALOG_SOURCE_NOTE
+    metadata_note: str = METADATA_NOTE
 
 
 class YouTubeVideoOut(BaseModel):

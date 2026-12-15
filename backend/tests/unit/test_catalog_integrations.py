@@ -81,6 +81,15 @@ def group_payload(**overrides: Any) -> dict[str, Any]:
                 "label": {"id": mbid(22), "name": "Home Agency"},
             },
             {
+                "type": "recording contract",
+                "target-type": "label",
+                "direction": "forward",
+                "begin": "2016-01",
+                "end": "2018-12",
+                "ended": True,
+                "label": {"id": mbid(23), "name": "Former Label"},
+            },
+            {
                 "type": "youtube",
                 "target-type": "url",
                 "url": {"resource": f"https://www.youtube.com/channel/{CHANNEL}"},
@@ -113,6 +122,13 @@ def test_normalize_group_reads_only_sourced_fields() -> None:
     assert g.spotify_artist_id == spid(1)
     assert g.official_url == "https://example.invalid/test-group"
     assert [(m.name, m.ended) for m in g.members] == [("Member One", False), ("Member Two", True)]
+    assert g.group_category_source == "musicbrainz_disambiguation"
+    # every label relation is kept with its own period; a former label is never "current"
+    assert sorted((lb.name, lb.ended, lb.end) for lb in g.labels) == [
+        ("Former Label", True, "2018-12"),
+        ("Home Agency", False, None),
+        ("Later Label", False, None),
+    ]
 
 
 def test_normalize_group_leaves_unknowns_null() -> None:
@@ -121,10 +137,40 @@ def test_normalize_group_leaves_unknowns_null() -> None:
             group_payload(disambiguation=None, relations=[], **{"life-span": {"begin": "2016"}})
         )
     )
-    assert g.group_category is None
+    assert g.group_category is None and g.group_category_source is None
+    assert g.labels == ()
     assert g.agency_name is None and g.youtube_channel_id is None and g.spotify_artist_id is None
     assert g.debut_year == 2016 and g.debut_date is None  # partial date: no invented day
     assert g.members == ()
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ([{"name": "girl group", "count": 2}], ("girl_group", "musicbrainz_tag")),
+        ([{"name": "Boy Band", "count": 1}], ("boy_group", "musicbrainz_tag")),
+        # conflicting community tags: stays unknown instead of picking one
+        ([{"name": "girl group", "count": 3}, {"name": "boy group", "count": 1}], (None, None)),
+        ([{"name": "girl group", "count": 0}], (None, None)),  # downvoted tag is no evidence
+        ([{"name": "k-pop", "count": 5}], (None, None)),
+    ],
+)
+def test_group_category_from_tags_only_when_unambiguous(
+    tags: list[dict[str, Any]], expected: tuple[str | None, str | None]
+) -> None:
+    g = normalize_group(
+        MBArtist.model_validate(group_payload(disambiguation="South Korean group", tags=tags))
+    )
+    assert (g.group_category, g.group_category_source) == expected
+
+
+def test_group_category_disambiguation_wins_over_tags() -> None:
+    payload = group_payload(tags=[{"name": "boy group", "count": 9}])  # text says girl group
+    g = normalize_group(MBArtist.model_validate(payload))
+    assert (g.group_category, g.group_category_source) == (
+        "girl_group",
+        "musicbrainz_disambiguation",
+    )
 
 
 def test_normalize_group_rejects_non_groups() -> None:

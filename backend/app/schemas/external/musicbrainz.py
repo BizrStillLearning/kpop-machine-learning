@@ -56,12 +56,18 @@ class MBArtistCredit(_MB):
     artist: MBArtistRef
 
 
+class MBTag(_MB):
+    name: str
+    count: int = 0
+
+
 class MBArtist(_MB):
     id: str
     name: str
     type: str | None = None
     country: str | None = None
     disambiguation: str | None = None
+    tags: list[MBTag] = Field(default_factory=list)
     life_span: MBLifeSpan | None = Field(default=None, alias="life-span")
     aliases: list[MBAlias] = Field(default_factory=list)
     relations: list[MBRelation] = Field(default_factory=list)
@@ -76,6 +82,7 @@ class MBArtistSearch(_MB):
 class MBReleaseGroup(_MB):
     id: str
     title: str
+    disambiguation: str | None = None
     primary_type: str | None = Field(default=None, alias="primary-type")
     secondary_types: list[str] = Field(default_factory=list, alias="secondary-types")
     first_release_date: str | None = Field(default=None, alias="first-release-date")

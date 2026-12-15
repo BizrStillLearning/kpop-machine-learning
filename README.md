@@ -152,7 +152,7 @@ docker compose -f infra/docker-compose.yml up -d     # membuat kpop-postgres; DB
 docker ps --filter name=kpop-postgres                # status harus "healthy"
 cd backend
 .\.venv\Scripts\alembic upgrade head                 # menjalankan semua migrasi
-.\.venv\Scripts\alembic current                      # harus "0003 (head)"
+.\.venv\Scripts\alembic current                      # harus "0004 (head)"
 .\.venv\Scripts\kpop db-check                        # {"database": "ok"}
 ```
 Koneksi diatur oleh `DATABASE_URL` di `.env`. Repo **tidak** membawa seed data. Data awal diambil dari sumber asli:
@@ -208,7 +208,7 @@ Jalankan setiap layanan di terminal PowerShell terpisah, dengan urutan berikut.
 ### Feature Guide
 | Fitur | Cara memakai | Status |
 | :--- | :--- | :--- |
-| **Groups Directory** (`/groups`) | Cari nama grup, lalu filter generasi (Gen 3–5), tipe, atau status. Klik kartu grup untuk melihat detail: member, album beserta artwork, dan tautan platform | Aktif; data MusicBrainz |
+| **Groups Directory** (`/groups`) | Cari nama grup, lalu filter generasi (Gen 3–5) atau tipe. Klik kartu grup untuk melihat detail: member, label saat ini/sebelumnya, album beserta artwork, dan tautan platform | Aktif; data MusicBrainz, belum diverifikasi ke sumber resmi (lihat [docs/METADATA.md](docs/METADATA.md)) |
 | **Albums Catalog** (`/albums`) | Cari judul album, lalu filter grup/artis, tahun rilis, dan tipe (Album/EP). Klik nama grup untuk membuka detailnya. Dari detail grup, "Buka di Katalog Album" menampilkan album grup itu saja | Aktif; 1.706 album dari 361 grup |
 | **Top Albums This Month** (`/rankings`) | Pilih bulan untuk melihat ranking bulan tersebut | **Terbatas:** perhitungan `BLOCKED` sampai keputusan `PENDING` diambil (cara menangani nilai seri, ukuran kohort minimum, metode sinyal Spotify). Data YouTube nonaktif (PENDING compliance). Karena *Complete Data Default*, tidak ada album yang masuk ranking utama. Halaman menampilkan alasannya |
 | **Album Detail** (`/albums/{id}`) | Klik artwork atau judul album di mana pun. Menampilkan cover besar, grup, tipe, tanggal, tracklist, link Spotify/MusicBrainz, dan status metrik. Tombol "Bandingkan album ini" membuka `/compare` | Aktif. Video terkait PENDING (YouTube compliance) |
@@ -243,6 +243,7 @@ cd ..\frontend; npm test; npm run lint; npm run build
 | Dokumen | Deskripsi Singkat |
 | :--- | :--- |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identitas visual, token warna, tipografi, dan komponen UI |
+| [docs/METADATA.md](docs/METADATA.md) | Definisi metadata grup/album, sumber, status verifikasi, dan aturan label/agensi |
 | [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Latar belakang, strategi *Staged Development*, keputusan `CONFIRMED`, dan *remaining `PENDING`* |
 | [docs/PRD.md](docs/PRD.md) | Product Requirements Document untuk fitur aktif (Stage 2) dan fitur *deferred* (Stage 3–4) |
 | [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | Arsitektur bertahap, desain *Data Foundation* Stage 1, snapshot, dan retensi YouTube |

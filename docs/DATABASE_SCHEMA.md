@@ -244,3 +244,16 @@ Generasi **tidak** disimpan: diturunkan dari `debut_year` saat dibaca (Gen 3 = 2
 - `albums` 1—N `songs`.
 - `artists` (grup) N—N `artists` (member) via `artist_memberships`.
 - Sumber dapat ditelusuri: `albums.musicbrainz_release_group_id` / `musicbrainz_release_id` (MusicBrainz), `spotify_album_id` (Spotify), host `cover_image_url` (Cover Art Archive / Spotify CDN).
+
+## 8. Migrasi `0004` — Provenance Metadata
+
+**Alasan (hasil audit metadata, lihat [METADATA.md](METADATA.md)):** `artists.agency_name` hanya menyimpan satu label *recording contract* aktif paling awal. Akibatnya label distribusi asing tampil sebagai "agensi" (misalnya BTS → Def Jam Recordings), dan label sebelumnya tidak bisa dibedakan dari label saat ini. Asal kategori grup dan pembeda judul album yang sama juga tidak tersimpan.
+
+**Sifat migrasi:** aditif saja. Tidak ada kolom atau baris lama yang diubah atau dihapus. `agency_name` tetap ada, tetapi tidak lagi dikirim API.
+
+| Tabel | Kolom baru | Keterangan |
+| :--- | :--- | :--- |
+| `artist_label_relations` (baru) | `artist_id` (FK `artists`, CASCADE), `label_mbid`, `label_name`, `relation_type`, `begin`, `end` (tanggal parsial MB), `ended`, `source`, `synced_at` | Semua relasi label MusicBrainz, baik saat ini maupun sebelumnya. Index `artist_id`. Baris satu grup diganti setiap sinkronisasi grup tersebut |
+| `artists` | `group_category_source` VARCHAR(32) | `musicbrainz_disambiguation` / `musicbrainz_tag` / NULL |
+| `albums` | `title_disambiguation` VARCHAR(255) | *Disambiguation* release group MusicBrainz; tidak pernah digabung ke `title` |
+

@@ -8,15 +8,18 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import String, and_, case, cast, func, or_, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
-from app.db.models import Album, Artist, ArtistMembership
+from app.db.models import Album, Artist, ArtistLabelRelation, ArtistMembership
 from app.schemas.api import (
+    FieldProvenance,
     GroupDetail,
     GroupMember,
     GroupSources,
     GroupSummary,
+    LabelRelationOut,
     PaginatedGroups,
     SpotifyArtistLink,
     YouTubeChannelLink,
@@ -64,10 +67,53 @@ class GroupListParams:
     limit: int = 24
 
 
-def _status(artist: Artist) -> str:
-    if artist.ended is None:
+RECORDING_CONTRACT = "recording contract"
+
+
+def group_status(ended: bool | None) -> str:
+    """MusicBrainz records disbandment (life-span end) but not hiatus or activity."""
+    if ended is None:
         return "unknown"
-    return "disbanded" if artist.ended else "active"
+    return "disbanded" if ended else "no_end_recorded"
+
+
+def _provenance(artist: Artist, has_labels: bool) -> dict[str, FieldProvenance]:
+    def reported(present: bool, source: str | None) -> FieldProvenance:
+        if not present:
+            return FieldProvenance(verification="MISSING", source=None)
+        return FieldProvenance(verification="SOURCE_REPORTED", source=source)
+
+    return {
+        "status": reported(artist.ended is not None, "musicbrainz_life_span"),
+        "debut_year": reported(artist.debut_year is not None, "musicbrainz_life_span"),
+        "group_category": reported(artist.group_category is not None, artist.group_category_source),
+        "labels": reported(has_labels, "musicbrainz_label_relations"),
+        "generation": (
+            FieldProvenance(verification="INFERRED", source="debut_year")
+            if generation_for(artist.debut_year)
+            else FieldProvenance(verification="MISSING", source=None)
+        ),
+    }
+
+
+def _current_labels() -> Any:
+    """Names of current recording-contract labels, newest contract first."""
+    rel = ArtistLabelRelation
+    return (
+        select(
+            func.coalesce(
+                func.array_agg(func.distinct(rel.label_name)),
+                cast([], ARRAY(String)),
+            )
+        )
+        .where(
+            rel.artist_id == Artist.id,
+            rel.relation_type == RECORDING_CONTRACT,
+            rel.ended.is_(False),
+        )
+        .correlate(Artist)
+        .scalar_subquery()
+    )
 
 
 def _current_members_subquery():  # type: ignore[no-untyped-def]
@@ -82,7 +128,13 @@ def _current_members_subquery():  # type: ignore[no-untyped-def]
     )
 
 
-def _summary(artist: Artist, members: int | None, cover: str | None = None) -> GroupSummary:
+def _summary(
+    artist: Artist,
+    members: int | None,
+    cover: str | None = None,
+    labels: list[str] | None = None,
+) -> GroupSummary:
+    current_labels = list(labels or [])
     return GroupSummary(
         id=artist.id,
         name=artist.name,
@@ -91,8 +143,9 @@ def _summary(artist: Artist, members: int | None, cover: str | None = None) -> G
         group_category=artist.group_category,
         debut_year=artist.debut_year,
         country=artist.country,
-        agency_name=artist.agency_name,
-        status=_status(artist),
+        current_labels=current_labels,
+        status=group_status(artist.ended),
+        provenance=_provenance(artist, bool(current_labels)),
         image_url=artist.image_url,
         current_member_count=members or 0,
         spotify_artist_id=artist.spotify_artist_id,
@@ -134,12 +187,14 @@ def list_groups(session: Session, params: GroupListParams) -> PaginatedGroups:
     if params.has_albums is not None:
         exists = select(Album.id).where(Album.artist_id == Artist.id).exists()
         filters.append(exists if params.has_albums else ~exists)
-    if params.status == "active":
+    if params.status == "no_end_recorded":
         filters.append(Artist.ended.is_(False))
     elif params.status == "disbanded":
         filters.append(Artist.ended.is_(True))
+    elif params.status == "unknown":
+        filters.append(Artist.ended.is_(None))
 
-    base = select(Artist, counts.c.n, _latest_cover()).outerjoin(
+    base = select(Artist, counts.c.n, _latest_cover(), _current_labels()).outerjoin(
         counts, counts.c.group_id == Artist.id
     )
     base = base.where(*filters)
@@ -158,7 +213,7 @@ def list_groups(session: Session, params: GroupListParams) -> PaginatedGroups:
         limit=params.limit,
         total_items=total,
         total_pages=math.ceil(total / params.limit) if total else 0,
-        items=[_summary(a, n, cover) for a, n, cover in rows],
+        items=[_summary(a, n, cover, labels) for a, n, cover, labels in rows],
     )
 
 
@@ -200,12 +255,41 @@ def group_detail(session: Session, group_id: uuid.UUID) -> GroupDetail:
     album_count = session.execute(
         select(func.count()).select_from(Album).where(Album.artist_id == artist.id)
     ).scalar_one()
-    summary = _summary(artist, current)
+    relations = session.execute(
+        select(ArtistLabelRelation)
+        .where(ArtistLabelRelation.artist_id == artist.id)
+        .order_by(
+            ArtistLabelRelation.ended.asc(),
+            ArtistLabelRelation.begin.desc().nulls_last(),
+            ArtistLabelRelation.label_name.asc(),
+        )
+    ).scalars()
+    label_relations = [
+        LabelRelationOut(
+            name=r.label_name,
+            musicbrainz_label_id=r.label_mbid,
+            musicbrainz_url=f"https://musicbrainz.org/label/{r.label_mbid}",
+            relation_type=r.relation_type,
+            begin=r.begin,
+            end=r.end,
+            relation_status="former" if r.ended else "current",
+        )
+        for r in relations
+    ]
+    current_labels = list(
+        dict.fromkeys(
+            r.name
+            for r in label_relations
+            if r.relation_status == "current" and r.relation_type == RECORDING_CONTRACT
+        )
+    )
+    summary = _summary(artist, current, labels=current_labels)
     return GroupDetail(
         **summary.model_dump(),
         disambiguation=artist.disambiguation,
         debut_date=artist.debut_date,
         members=members,
+        label_relations=label_relations,
         album_count=album_count,
         spotify=(
             SpotifyArtistLink(

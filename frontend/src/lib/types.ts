@@ -16,6 +16,8 @@ export interface ArtistRef {
 export interface AlbumSummary {
   id: string;
   title: string;
+  /** MusicBrainz release-group disambiguation (e.g. "Japanese version"); not part of the title. */
+  title_disambiguation?: string | null;
   artist: ArtistRef;
   release_type: string | null;
   release_date: string | null;
@@ -62,6 +64,8 @@ export interface YouTubeMetrics {
 export interface AlbumComparisonItem {
   id: string;
   title: string;
+  /** MusicBrainz release-group disambiguation (e.g. "Japanese version"); not part of the title. */
+  title_disambiguation?: string | null;
   artist: ArtistRef;
   release_type: string | null;
   release_date: string | null;
@@ -229,6 +233,24 @@ export interface SalesPredictionResponse {
 export type Generation = "gen3" | "gen4" | "gen5";
 export type GroupCategory = "boy_group" | "girl_group" | "coed_group";
 
+/** disbanded = MusicBrainz records an end; no_end_recorded = no end recorded (active or hiatus). */
+export type GroupStatus = "disbanded" | "no_end_recorded" | "unknown";
+
+export interface FieldProvenance {
+  verification: "SOURCE_REPORTED" | "INFERRED" | "MISSING";
+  source: string | null;
+}
+
+export interface LabelRelation {
+  name: string;
+  musicbrainz_label_id: string;
+  musicbrainz_url: string;
+  relation_type: string;
+  begin: string | null;
+  end: string | null;
+  relation_status: "current" | "former";
+}
+
 export interface GroupSummary {
   id: string;
   name: string;
@@ -237,8 +259,10 @@ export interface GroupSummary {
   group_category: GroupCategory | null;
   debut_year: number | null;
   country: string | null;
-  agency_name: string | null;
-  status: "active" | "disbanded" | "unknown";
+  /** Current MusicBrainz recording-contract labels; a label is not necessarily the agency. */
+  current_labels: string[];
+  status: GroupStatus;
+  provenance: Partial<Record<string, FieldProvenance>>;
   image_url: string | null;
   current_member_count: number;
   spotify_artist_id: string | null;
@@ -249,6 +273,7 @@ export interface GroupSummary {
 export interface PaginatedGroups extends Paginated<GroupSummary> {
   generation_note: string;
   source_note: string;
+  metadata_note: string;
 }
 
 export interface GroupMember {
@@ -273,6 +298,8 @@ export interface GroupDetail extends GroupSummary {
   disambiguation: string | null;
   debut_date: string | null;
   members: GroupMember[];
+  label_relations: LabelRelation[];
+  metadata_note: string;
   album_count: number;
   spotify: {
     artist_id: string;

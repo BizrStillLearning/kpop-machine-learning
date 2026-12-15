@@ -20,8 +20,9 @@ function group(id: string, name: string, extra: Partial<GroupSummary> = {}): Gro
     group_category: "girl_group",
     debut_year: 2019,
     country: "KR",
-    agency_name: "Test Label",
-    status: "active",
+    current_labels: ["Test Label"],
+    status: "no_end_recorded",
+    provenance: {},
     image_url: null,
     current_member_count: 5,
     spotify_artist_id: null,
@@ -30,7 +31,11 @@ function group(id: string, name: string, extra: Partial<GroupSummary> = {}): Gro
   };
 }
 
-const notes = { generation_note: "Generation is an industry convention.", source_note: "MB" };
+const notes = {
+  generation_note: "Generation is an industry convention.",
+  source_note: "MB",
+  metadata_note: "No catalog field has been verified against official sources.",
+};
 
 describe("GroupsDirectory", () => {
   it("sends generation and category filters to the backend", async () => {
@@ -54,7 +59,25 @@ describe("GroupsDirectory", () => {
       jsonResponse({ ...page([group(ids.a, "Test Group", { group_category: null })]), ...notes }),
     );
     render(<GroupsDirectory />);
-    expect(await screen.findByText("Tipe belum terverifikasi")).toBeInTheDocument();
+    expect(await screen.findByText("Tipe tidak diketahui")).toBeInTheDocument();
+  });
+
+  it("never labels a group as active; only a recorded end or unknown gets a badge", async () => {
+    mockFetch(async () =>
+      jsonResponse({
+        ...page([
+          group(ids.a, "No End Group"),
+          group(ids.b, "Ended Group", { status: "disbanded" }),
+          group(ids.c, "Unknown Group", { status: "unknown" }),
+        ]),
+        ...notes,
+      }),
+    );
+    render(<GroupsDirectory />);
+    expect(await screen.findByText("Bubar (menurut MusicBrainz)")).toBeInTheDocument();
+    expect(screen.getByText("Status tidak diketahui")).toBeInTheDocument();
+    expect(screen.queryByText("Aktif")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tidak tercatat bubar")).not.toBeInTheDocument();
   });
 });
 
@@ -81,6 +104,26 @@ describe("GroupDetailView", () => {
         end: "2021-05",
         membership_status: "former",
         attributes: [],
+      },
+    ],
+    label_relations: [
+      {
+        name: "Test Label",
+        musicbrainz_label_id: "00000000-0000-0000-0000-00000000000a",
+        musicbrainz_url: "https://musicbrainz.org/label/00000000-0000-0000-0000-00000000000a",
+        relation_type: "recording contract",
+        begin: "2021-03",
+        end: null,
+        relation_status: "current",
+      },
+      {
+        name: "Old Label",
+        musicbrainz_label_id: "00000000-0000-0000-0000-00000000000b",
+        musicbrainz_url: "https://musicbrainz.org/label/00000000-0000-0000-0000-00000000000b",
+        relation_type: "recording contract",
+        begin: "2019-01",
+        end: "2021-03",
+        relation_status: "former",
       },
     ],
     album_count: 0,
@@ -131,6 +174,23 @@ describe("GroupDetailView", () => {
     );
     expect(await screen.findByText(/masih PENDING/)).toBeInTheDocument();
     expect(await screen.findByText("Belum ada album")).toBeInTheDocument();
+  });
+
+  it("separates current and former labels and does not call a label the agency", async () => {
+    mockFetch(async (url) => {
+      if (url.pathname.endsWith("/youtube")) return jsonResponse(youtube);
+      if (url.pathname === "/api/v1/albums") return jsonResponse(page([]));
+      return jsonResponse(detail);
+    });
+    render(<GroupDetailView id={ids.a} />);
+    expect(await screen.findByText("Label rekaman saat ini")).toBeInTheDocument();
+    expect(screen.getByText("Tidak tercatat bubar")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sebelumnya" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Old Label/ })).toHaveAttribute(
+      "href",
+      detail.label_relations[1]?.musicbrainz_url,
+    );
+    expect(screen.queryByText(/agensi$/)).not.toBeInTheDocument();
   });
 
   it("shows a not-found state for unknown groups", async () => {

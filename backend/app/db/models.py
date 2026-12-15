@@ -94,6 +94,9 @@ class Artist(Base):
     ended: Mapped[bool | None] = mapped_column(Boolean)
     # Parsed from the MusicBrainz disambiguation text only ("girl group", "boy group", ...).
     group_category: Mapped[str | None] = mapped_column(String(20))
+    # Where group_category came from (migration 0004): "musicbrainz_disambiguation" or
+    # "musicbrainz_tag" (community tag). NULL when group_category is NULL.
+    group_category_source: Mapped[str | None] = mapped_column(String(32))
     official_url: Mapped[str | None] = mapped_column(Text)
     # From the MusicBrainz "youtube" URL relation (editor-curated official channel link).
     # Not unique: sub-units often share their parent group's channel.
@@ -117,6 +120,32 @@ class Artist(Base):
             name="youtube_channel_id_format",
         ),
     )
+
+
+class ArtistLabelRelation(Base):
+    """Artist-to-label relation as recorded in MusicBrainz (migration 0004).
+
+    MusicBrainz records label contracts ("recording contract", ...), which are not necessarily
+    the management agency. Former contracts are kept (`ended`), so current and former labels are
+    distinguishable. The importer replaces an artist's rows on every sync.
+    """
+
+    __tablename__ = "artist_label_relations"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    artist_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("artists.id", ondelete="CASCADE"), nullable=False
+    )
+    label_mbid: Mapped[str] = mapped_column(String(36), nullable=False)
+    label_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    relation_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    begin: Mapped[str | None] = mapped_column(String(10))  # partial MB date
+    end: Mapped[str | None] = mapped_column(String(10))
+    ended: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    source: Mapped[str] = mapped_column(String(50), nullable=False)
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (Index("ix_artist_label_relations_artist_id", "artist_id"),)
 
 
 class ArtistMembership(Base):
@@ -171,6 +200,9 @@ class Album(Base):
     barcode: Mapped[str | None] = mapped_column(String(20))
     # Last successful MusicBrainz album-catalog sync of this album (migration 0003).
     catalog_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # MusicBrainz release-group disambiguation, e.g. "Japanese version" (migration 0004). It tells
+    # apart distinct release groups that share an official title; never part of the title itself.
+    title_disambiguation: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
@@ -488,4 +520,5 @@ ACTIVE_TABLES = (
     "ranking_runs",
     "monthly_rankings",
     "artist_memberships",
+    "artist_label_relations",
 )

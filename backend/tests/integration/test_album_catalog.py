@@ -112,6 +112,27 @@ def test_album_catalog_classifies_and_is_idempotent(
     )
 
 
+def test_same_title_release_groups_stay_separate_with_disambiguation(
+    factory: sessionmaker[Session], session: Session
+) -> None:
+    _store(factory, group_payload())
+    jp = release(6, 5, date="2024-05-01", title="Own EP")
+    jp["release-group"]["disambiguation"] = "Japanese version"
+    _ingest(factory, [*RELEASES, jp])
+    _ingest(factory, [*RELEASES, jp])  # re-run: still exactly two "Own EP" rows
+    rows = session.execute(
+        select(Album.title, Album.title_disambiguation, Album.musicbrainz_release_group_id)
+        .where(Album.title == "Own EP")
+        .order_by(Album.release_date)
+    ).all()
+    # official title untouched; the disambiguation is stored apart, never merged into the title
+    assert [(r.title, r.title_disambiguation) for r in rows] == [
+        ("Own EP", None),
+        ("Own EP", "Japanese version"),
+    ]
+    assert len({r.musicbrainz_release_group_id for r in rows}) == 2
+
+
 def test_cover_falls_back_to_release_group_front_only_when_caa_has_one() -> None:
     rep = MBRelease.model_validate(release(1, 1, front=False))
     sibling = MBRelease.model_validate(release(2, 1, front=True))

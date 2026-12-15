@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import AppError
 from app.db.enums import GroupCategory, IngestionSource
-from app.db.models import Artist, ArtistMembership
+from app.db.models import Artist, ArtistLabelRelation, ArtistMembership
 from app.ingestion import normalize as nz
 from app.ingestion.musicbrainz_pipeline import IngestionResult, _spotify_from_relations
 from app.ingestion.resolution import NormalizedArtist, upsert_artist
@@ -64,6 +64,16 @@ class NormalizedMember:
 
 
 @dataclass(frozen=True)
+class NormalizedLabel:
+    musicbrainz_id: str
+    name: str
+    relation_type: str
+    begin: str | None
+    end: str | None
+    ended: bool
+
+
+@dataclass(frozen=True)
 class NormalizedGroup:
     musicbrainz_id: str
     name: str
@@ -74,11 +84,13 @@ class NormalizedGroup:
     debut_date: date | None
     ended: bool | None
     group_category: str | None
+    group_category_source: str | None
     agency_name: str | None
     official_url: str | None
     spotify_artist_id: str | None
     youtube_channel_id: str | None
     members: tuple[NormalizedMember, ...] = field(default=())
+    labels: tuple[NormalizedLabel, ...] = field(default=())
 
 
 def group_category_from_text(text: str | None) -> str | None:
@@ -90,6 +102,30 @@ def group_category_from_text(text: str | None) -> str | None:
     if "co-ed" in lowered or "coed" in lowered or "mixed-gender" in lowered:
         return GroupCategory.COED_GROUP.value
     return None
+
+
+_CATEGORY_TAGS = {
+    "girl group": GroupCategory.GIRL_GROUP.value,
+    "boy group": GroupCategory.BOY_GROUP.value,
+    "boy band": GroupCategory.BOY_GROUP.value,
+    "co-ed group": GroupCategory.COED_GROUP.value,
+    "mixed-gender group": GroupCategory.COED_GROUP.value,
+}
+
+
+def group_category_with_source(payload: MBArtist) -> tuple[str | None, str | None]:
+    """Disambiguation text first; else community tags, only when they agree on one category."""
+    from_text = group_category_from_text(payload.disambiguation)
+    if from_text:
+        return from_text, "musicbrainz_disambiguation"
+    tagged = {
+        _CATEGORY_TAGS[t.name.strip().lower()]
+        for t in payload.tags
+        if t.count > 0 and t.name.strip().lower() in _CATEGORY_TAGS
+    }
+    if len(tagged) == 1:
+        return tagged.pop(), "musicbrainz_tag"
+    return None, None  # no or conflicting evidence: stays unknown
 
 
 def _year(value: str | None) -> int | None:
@@ -141,6 +177,23 @@ def normalize_group(payload: MBArtist) -> NormalizedGroup:
         ]
         if member_id and member_name and member_id != mbid
     )
+    labels = tuple(
+        NormalizedLabel(
+            musicbrainz_id=label_id,
+            name=label_name,
+            relation_type=rel.type,
+            begin=rel.begin,
+            end=rel.end,
+            ended=bool(rel.ended),
+        )
+        for rel in payload.relations
+        if rel.label is not None and rel.type
+        for label_id, label_name in [
+            (nz.normalize_mbid(rel.label.id), nz.normalize_text(rel.label.name))
+        ]
+        if label_id and label_name
+    )
+    category, category_source = group_category_with_source(payload)
     return NormalizedGroup(
         musicbrainz_id=mbid,
         name=name,
@@ -150,7 +203,8 @@ def normalize_group(payload: MBArtist) -> NormalizedGroup:
         debut_year=_year(life.begin if life else None),
         debut_date=nz.parse_full_date(life.begin if life else None),
         ended=life.ended if life else None,
-        group_category=group_category_from_text(payload.disambiguation),
+        group_category=category,
+        group_category_source=category_source,
         agency_name=nz.normalize_text(contracts[0][1]) if contracts else None,
         official_url=official_url,
         spotify_artist_id=_spotify_from_relations(
@@ -158,6 +212,7 @@ def normalize_group(payload: MBArtist) -> NormalizedGroup:
         ),
         youtube_channel_id=youtube_channel_id,
         members=members,
+        labels=labels,
     )
 
 
@@ -177,6 +232,7 @@ def store_group(session: Session, data: NormalizedGroup, synced_at: datetime) ->
     artist.debut_year = data.debut_year
     artist.ended = data.ended
     artist.group_category = data.group_category
+    artist.group_category_source = data.group_category_source
     artist.official_url = data.official_url
     if data.debut_date is not None:
         artist.debut_date = data.debut_date
@@ -186,6 +242,21 @@ def store_group(session: Session, data: NormalizedGroup, synced_at: datetime) ->
     artist.catalog_synced_at = synced_at
     session.flush()
 
+    session.execute(delete(ArtistLabelRelation).where(ArtistLabelRelation.artist_id == artist.id))
+    for label in data.labels:
+        session.add(
+            ArtistLabelRelation(
+                artist_id=artist.id,
+                label_mbid=label.musicbrainz_id,
+                label_name=label.name[:255],
+                relation_type=label.relation_type[:64],
+                begin=label.begin,
+                end=label.end,
+                ended=label.ended,
+                source="musicbrainz",
+                synced_at=synced_at,
+            )
+        )
     session.execute(delete(ArtistMembership).where(ArtistMembership.group_id == artist.id))
     for member in data.members:
         person = upsert_artist(

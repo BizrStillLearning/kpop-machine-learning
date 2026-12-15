@@ -28,8 +28,9 @@ const group: GroupSummary = {
   group_category: "girl_group",
   debut_year: 2019,
   country: "KR",
-  agency_name: null,
-  status: "active",
+  current_labels: [],
+  status: "no_end_recorded",
+  provenance: {},
   image_url: null,
   current_member_count: 5,
   spotify_artist_id: null,
@@ -72,6 +73,19 @@ describe("AlbumDetailView", () => {
       "href",
       `/compare?ids=${ids.a}`,
     );
+  });
+
+  it("keeps the official title intact and shows the MusicBrainz disambiguation apart", async () => {
+    const album = {
+      ...comparisonItem(ids.a, "WELCOME BACK", null),
+      title_disambiguation: "Japanese version",
+      songs: [],
+      album_videos: [],
+    };
+    mockFetch(async () => jsonResponse(album));
+    render(<AlbumDetailView id={ids.a} />);
+    expect(await screen.findByRole("heading", { name: "WELCOME BACK" })).toBeInTheDocument();
+    expect(screen.getByText(/Japanese version · keterangan pembeda/)).toBeInTheDocument();
   });
 });
 

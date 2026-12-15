@@ -105,7 +105,7 @@ class MusicBrainzClient:
         """Artist with aliases plus artist (members), label (contracts) and URL relations."""
         return self._parse(
             MBArtist,
-            self._get(f"artist/{mbid}", {"inc": "aliases+artist-rels+label-rels+url-rels"}),
+            self._get(f"artist/{mbid}", {"inc": "aliases+artist-rels+label-rels+url-rels+tags"}),
         )
 
     def search_artists(self, query: str, *, offset: int = 0) -> MBArtistSearch:
