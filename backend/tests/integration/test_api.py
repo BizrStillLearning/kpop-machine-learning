@@ -322,6 +322,35 @@ def test_monthly_ranking_without_run_explains_availability(client: TestClient) -
     assert av["ranking_engine"] == "BLOCKED_PENDING_DECISIONS"
     assert len(av["pending_decisions"]) == 3
     assert body["methodology"]["weights"] == {"spotify": 0.5, "youtube": 0.5}
+    ready = av["data_readiness"]
+    assert ready["albums_total"] == 0 and ready["ranking_runs_total"] == 0
+    assert ready["latest_available_period"] is None and ready["scheduler_job_enabled"] is False
+    assert ready["blocking_reasons"] == [
+        "RANKING_DECISIONS_PENDING",
+        "SCHEDULER_JOB_DISABLED",
+        "NO_VALID_SPOTIFY_METRICS",
+        "YOUTUBE_PENDING_COMPLIANCE",
+        "NO_COMPLETE_DATA",
+        "NOT_CALCULATED",
+    ]
+
+
+def test_monthly_ranking_readiness_counts_real_rows(
+    client: TestClient, session: Session, catalog: dict[str, Any]
+) -> None:
+    _store_run(session, catalog["albums"])  # 2026-11
+    ready = client.get("/api/v1/rankings/monthly").json()["availability"]["data_readiness"]
+    assert ready["albums_total"] == 4
+    # a1 and a2 have VALID popularity this month; b1's snapshot has no popularity -> not counted
+    assert ready["albums_with_valid_spotify"] == 2
+    assert ready["albums_with_youtube_metrics"] == 0
+    assert (ready["albums_with_both_sources"], ready["albums_with_one_source"]) == (0, 2)
+    assert ready["albums_with_primary_video"] == 1
+    assert ready["ranking_runs_total"] == 1 and ready["latest_available_period"] == "2026-11"
+    assert "NO_VALID_SPOTIFY_METRICS" not in ready["blocking_reasons"]
+    assert "NOT_CALCULATED" in ready["blocking_reasons"]  # current month has no run
+    stored = client.get("/api/v1/rankings/monthly", params={"month": "2026-11"}).json()
+    assert "NOT_CALCULATED" not in stored["availability"]["data_readiness"]["blocking_reasons"]
 
 
 def _store_run(session: Session, albums: dict[str, Album]) -> RankingRun:

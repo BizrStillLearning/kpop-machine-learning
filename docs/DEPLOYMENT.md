@@ -75,7 +75,20 @@ kpop jobs run musicbrainz_sync  # mis. harian
 kpop jobs run spotify_snapshot  # harian
 kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
 ```
-Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `album_catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`. **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**
+Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `album_catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`.
+
+**Menjalankan ranking secara manual.** Tidak ada *worker* atau *cron* permanen di repo ini. Job hanya berjalan bila dipanggil, dan hanya bila namanya tercantum di `SCHEDULER_ENABLED_JOBS`.
+
+Syarat agar `kpop jobs run monthly_ranking` menyimpan hasil:
+1. `monthly_ranking` tercantum di `SCHEDULER_ENABLED_JOBS`. Bila tidak, statusnya `skipped`.
+2. `RANKING_TIE_METHOD`, `RANKING_MIN_COHORT_SIZE`, dan `RANKING_SPOTIFY_SIGNAL` diisi oleh pemilik proyek. Bila belum, statusnya `blocked` (409 `RANKING_BLOCKED`).
+3. Tersedia metrik di `external_platform_metrics` untuk bulan berjalan (UTC). Main Ranking membutuhkan Spotify **dan** YouTube. Album dengan satu sumber masuk PARTIAL SCORE.
+
+Job menghitung bulan berjalan (UTC) sebagai `mtd`. Run baru menggantikan `is_latest` run sebelumnya untuk periode dan status yang sama.
+
+Hasil dapat diperiksa dengan:
+- `GET /api/v1/rankings/monthly?month=YYYY-MM&include_partial=true` (lihat `availability.data_readiness.blocking_reasons`)
+- `SELECT period_month, ranking_status, total_albums_evaluated, calculated_at FROM ranking_runs ORDER BY calculated_at DESC;` **Job `youtube_retention` (penghapusan data) tidak boleh diaktifkan sebelum desain compliance final.**
 
 ---
 

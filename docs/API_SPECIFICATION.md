@@ -112,6 +112,21 @@ Seluruh endpoint aktif di bawah ini **sudah diimplementasikan dan diuji** (`back
 - Tanpa `status`, run `finalized` diprioritaskan di atas `mtd` untuk bulan yang sama.
 - `partial_ranking` hanya dikirim bila `include_partial=true` (selain itu `null`); paginasi `page`/`limit` berlaku untuk daftar yang diminta.
 - Setiap item: `rank_position`, `score_type`, `composite_score`, `spotify_percentile`, `youtube_percentile`, `effective_weights`, `available_sources`, `album` (ringkasan).
+- **`availability.data_readiness`** (Des 2026) berisi hitungan langsung dari database untuk periode yang diminta, supaya UI bisa menjelaskan *mengapa* ranking kosong:
+  - Hitungan album: `albums_total`, `albums_spotify_linked`, `albums_with_valid_spotify` (popularity `VALID` dalam periode), `albums_with_youtube_metrics`, `albums_with_both_sources`, `albums_with_one_source`, `albums_with_primary_video`.
+  - Status ranking: `ranking_runs_total`, `latest_available_period` (bulan terakhir yang punya run).
+  - Status integrasi: `spotify_configured` (hanya boolean, tanpa nilai credential), `last_spotify_snapshot_at`, `scheduler_job_enabled`.
+  - `blocking_reasons[]` berisi kode berikut:
+
+    | Kode | Arti |
+    | :--- | :--- |
+    | `RANKING_DECISIONS_PENDING` | Masih ada keputusan metodologi yang PENDING |
+    | `SCHEDULER_JOB_DISABLED` | Job `monthly_ranking` tidak ada di `SCHEDULER_ENABLED_JOBS` |
+    | `SPOTIFY_NOT_CONFIGURED` | Credential Spotify belum dikonfigurasi |
+    | `NO_VALID_SPOTIFY_METRICS` | Tidak ada metrik Spotify valid dalam periode |
+    | `YOUTUBE_PENDING_COMPLIANCE` | Integrasi YouTube dinonaktifkan sampai tinjauan kepatuhan selesai |
+    | `NO_COMPLETE_DATA` | Tidak ada album dengan data Spotify dan YouTube yang lengkap |
+    | `NOT_CALCULATED` | Belum ada ranking run untuk periode ini |
 
 ---
 

@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.db.enums import AvailabilityStatus, DataStatus, Platform, RankingStatus
-from app.db.models import AlbumVideo, MonthlyRanking, RankingRun
+from app.db.enums import AvailabilityStatus, DataStatus, IngestionSource, Platform, RankingStatus
+from app.db.models import Album, AlbumVideo, MonthlyRanking, RankingRun
 from app.db.models import ExternalPlatformMetric as M
+from app.ingestion.runs import last_successful_ingestion
+from app.schemas.api import RankingDataReadiness
 from app.services.ranking_engine import AlbumSignals, RankingComputation, compute_ranking
 
 RANKING_DEFINITION = "engagement_based"
@@ -216,3 +218,81 @@ def latest_run(session: Session, period_month: str, status: str | None) -> Ranki
         RankingRun.calculated_at.desc(),
     ).limit(1)
     return session.execute(stmt).scalar_one_or_none()
+
+
+def data_readiness(
+    session: Session, settings: Settings, period_month: str, run: RankingRun | None
+) -> RankingDataReadiness:
+    """Real database counts for the period, plus the concrete reasons a ranking is missing."""
+    start, end = month_bounds(period_month)
+    in_period = M.snapshot_date.between(start, end)
+    spotify_ids = set(
+        session.execute(
+            select(M.album_id)
+            .distinct()
+            .where(
+                in_period,
+                M.platform == Platform.SPOTIFY.value,
+                M.data_status == DataStatus.VALID.value,
+                M.spotify_popularity.is_not(None),
+            )
+        ).scalars()
+    )
+    youtube_ids = set(
+        session.execute(
+            select(M.album_id)
+            .distinct()
+            .where(
+                in_period,
+                M.platform == Platform.YOUTUBE.value,
+                M.youtube_view_count.is_not(None),
+            )
+        ).scalars()
+    )
+
+    def count(stmt):  # type: ignore[no-untyped-def]
+        return session.execute(stmt).scalar_one()
+
+    latest = session.execute(
+        select(func.max(RankingRun.period_month)).where(RankingRun.is_latest.is_(True))
+    ).scalar_one()
+    readiness = RankingDataReadiness(
+        albums_total=count(select(func.count()).select_from(Album)),
+        albums_spotify_linked=count(
+            select(func.count()).select_from(Album).where(Album.spotify_album_id.is_not(None))
+        ),
+        albums_with_valid_spotify=len(spotify_ids),
+        albums_with_youtube_metrics=len(youtube_ids),
+        albums_with_both_sources=len(spotify_ids & youtube_ids),
+        albums_with_one_source=len(spotify_ids ^ youtube_ids),
+        albums_with_primary_video=count(
+            select(func.count(func.distinct(AlbumVideo.album_id))).where(
+                AlbumVideo.is_primary.is_(True),
+                AlbumVideo.availability_status == AvailabilityStatus.ACTIVE.value,
+            )
+        ),
+        ranking_runs_total=count(select(func.count()).select_from(RankingRun)),
+        latest_available_period=latest,
+        spotify_configured=settings.spotify_configured,
+        last_spotify_snapshot_at=last_successful_ingestion(session).get(
+            IngestionSource.SPOTIFY.value
+        ),
+        scheduler_job_enabled="monthly_ranking" in settings.enabled_jobs,
+        blocking_reasons=[],
+    )
+    reasons = readiness.blocking_reasons
+    if pending_decisions(settings):
+        reasons.append("RANKING_DECISIONS_PENDING")
+    if not readiness.scheduler_job_enabled:
+        reasons.append("SCHEDULER_JOB_DISABLED")
+    if not readiness.spotify_configured:
+        reasons.append("SPOTIFY_NOT_CONFIGURED")
+    if not spotify_ids:
+        reasons.append("NO_VALID_SPOTIFY_METRICS")
+    if not settings.youtube_compliance_approved:
+        reasons.append("YOUTUBE_PENDING_COMPLIANCE")
+    if not readiness.albums_with_both_sources:
+        reasons.append("NO_COMPLETE_DATA")
+    if run is None:
+        reasons.append("NOT_CALCULATED")
+    return readiness

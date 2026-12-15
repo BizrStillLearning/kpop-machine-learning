@@ -130,6 +130,53 @@ describe("RankingsView", () => {
     );
   });
 
+  it("shows real readiness counts and the specific reasons a ranking is missing", async () => {
+    const user = userEvent.setup();
+    const readiness = {
+      albums_total: 1706,
+      albums_spotify_linked: 741,
+      albums_with_valid_spotify: 0,
+      albums_with_youtube_metrics: 0,
+      albums_with_both_sources: 0,
+      albums_with_one_source: 0,
+      albums_with_primary_video: 0,
+      ranking_runs_total: 1,
+      latest_available_period: "2026-11",
+      spotify_configured: true,
+      last_spotify_snapshot_at: null,
+      scheduler_job_enabled: false,
+      blocking_reasons: [
+        "RANKING_DECISIONS_PENDING",
+        "SCHEDULER_JOB_DISABLED",
+        "NOT_CALCULATED",
+      ] as const,
+    };
+    const fetchMock = mockFetch(() => {
+      const base = rankingResponse();
+      return jsonResponse({
+        ...base,
+        availability: {
+          ...base.availability,
+          data_readiness: { ...readiness, blocking_reasons: [...readiness.blocking_reasons] },
+        },
+      });
+    });
+    render(<RankingsView initialMonth="2026-12" />);
+    expect(await screen.findByText(/Kesiapan data/)).toBeInTheDocument();
+    expect(screen.getByText("1.706")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Job monthly_ranking tidak ada di SCHEDULER_ENABLED_JOBS/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Ranking belum pernah dihitung/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Lihat ranking terakhir/ }));
+    await waitFor(() =>
+      expect(new URL(String(fetchMock.mock.calls.at(-1)?.[0])).searchParams.get("month")).toBe(
+        "2026-11",
+      ),
+    );
+  });
+
   it("shows loading then error state with retry", async () => {
     const user = userEvent.setup();
     let fail = true;
