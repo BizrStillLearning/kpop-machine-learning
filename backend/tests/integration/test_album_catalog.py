@@ -197,5 +197,11 @@ def test_groups_has_albums_and_spotify_filters(
     client = _client(factory, make_settings())
     with_albums = client.get("/api/v1/groups?has_albums=true").json()
     assert with_albums["total_items"] == 2
+    covers = {g["name"]: g["latest_album_cover_url"] for g in with_albums["items"]}
+    # own album artwork only; a group whose album has no cover gets null, not another's cover
+    assert covers == {
+        "Test Group": "https://coverartarchive.org/release/x/front-500",
+        "Other Boys": None,
+    }
     unlinked = client.get("/api/v1/groups?spotify_linked=false").json()["items"]
     assert [g["name"] for g in unlinked] == ["Other Boys"]

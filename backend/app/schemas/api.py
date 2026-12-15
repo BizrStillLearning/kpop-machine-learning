@@ -271,6 +271,9 @@ class GroupSummary(BaseModel):
     current_member_count: int
     spotify_artist_id: str | None
     youtube_channel_id: str | None
+    latest_album_cover_url: str | None = Field(
+        default=None, description="Cover of this group's most recent album with artwork."
+    )
 
 
 class PaginatedGroups(BaseModel):

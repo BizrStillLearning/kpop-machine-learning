@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 
 import { api } from "@/lib/api";
@@ -263,14 +265,23 @@ function RankingTable({
         {list.items.map((item) => (
           <li
             key={item.album.id}
-            className="grid grid-cols-[2.5rem_auto_1fr] items-center gap-3 px-4 py-3 sm:grid-cols-[3rem_auto_1fr_auto]"
+            className="grid grid-cols-[2.5rem_auto_1fr] items-center gap-3 px-4 py-3 transition-colors hover:bg-brand-50/50 sm:grid-cols-[3.5rem_auto_1fr_auto]"
           >
-            <span className="text-center text-lg font-semibold tabular-nums text-slate-700">
+            <span
+              className={cx(
+                "text-center font-display text-3xl tabular-nums",
+                item.rank_position <= 3 ? "text-accent-700" : "text-brand-700",
+              )}
+            >
               {item.rank_position}
             </span>
-            <AlbumCover src={item.album.cover_image_url} title={item.album.title} size="sm" />
+            <AlbumCover src={item.album.cover_image_url} title={item.album.title} size="md" />
             <div className="min-w-0">
-              <p className="truncate font-medium text-slate-900">{item.album.title}</p>
+              <p className="truncate font-semibold text-ink">
+                <Link href={`/albums/${item.album.id}`} className="hover:text-brand-700">
+                  {item.album.title}
+                </Link>
+              </p>
               <p className="truncate text-sm text-slate-500">{item.album.artist.name}</p>
               <div className="mt-1 flex flex-wrap items-center gap-1">
                 {item.score_type === "PARTIAL_SCORE" ? (
@@ -313,7 +324,7 @@ function RankingTable({
             type="button"
             disabled={list.page <= 1}
             onClick={() => onPage(list.page - 1)}
-            className="rounded-md px-3 py-1.5 ring-1 ring-slate-200 disabled:opacity-40"
+            className="min-h-11 rounded-full bg-white px-4 py-2 font-medium ring-1 ring-slate-300 hover:ring-brand-500 disabled:opacity-40"
           >
             Sebelumnya
           </button>
@@ -324,7 +335,7 @@ function RankingTable({
             type="button"
             disabled={list.page >= list.total_pages}
             onClick={() => onPage(list.page + 1)}
-            className="rounded-md px-3 py-1.5 ring-1 ring-slate-200 disabled:opacity-40"
+            className="min-h-11 rounded-full bg-white px-4 py-2 font-medium ring-1 ring-slate-300 hover:ring-brand-500 disabled:opacity-40"
           >
             Berikutnya
           </button>

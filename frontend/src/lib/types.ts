@@ -77,6 +77,19 @@ export interface AlbumComparisonItem {
   youtube_metrics: YouTubeMetrics;
 }
 
+export interface AlbumSong {
+  id: string;
+  track_number: number;
+  title: string;
+  duration_ms: number | null;
+  is_title_track: boolean | null;
+}
+
+export interface AlbumDetail extends AlbumComparisonItem {
+  songs: AlbumSong[];
+  album_videos: { id: string; youtube_video_id: string; video_role: string }[];
+}
+
 export interface CompareResponse {
   albums: AlbumComparisonItem[];
   generated_at: string;
@@ -230,6 +243,7 @@ export interface GroupSummary {
   current_member_count: number;
   spotify_artist_id: string | null;
   youtube_channel_id: string | null;
+  latest_album_cover_url?: string | null;
 }
 
 export interface PaginatedGroups extends Paginated<GroupSummary> {

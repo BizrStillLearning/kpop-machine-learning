@@ -7,10 +7,11 @@ function cx(...classes: (string | false | null | undefined)[]): string {
 }
 
 const DIMS = {
-  sm: "h-12 w-12",
-  md: "h-16 w-16",
-  lg: "h-28 w-28 sm:h-32 sm:w-32",
-  fill: "aspect-square w-full",
+  sm: "h-12 w-12 rounded-lg",
+  md: "h-16 w-16 rounded-xl",
+  lg: "h-28 w-28 rounded-2xl sm:h-32 sm:w-32",
+  xl: "aspect-square w-full max-w-sm rounded-3xl shadow-lift",
+  fill: "aspect-square w-full rounded-2xl",
 } as const;
 
 /** Only absolute https URLs are rendered; anything else falls back to the placeholder. */
@@ -47,7 +48,7 @@ export function AlbumCover({
         aria-label={`Cover ${title} tidak tersedia`}
         className={cx(
           dims,
-          "flex shrink-0 items-center justify-center rounded-lg bg-slate-100 text-center text-[10px] leading-tight text-slate-400",
+          "flex shrink-0 items-center justify-center bg-gradient-to-br from-brand-100 to-accent-50 text-center text-xs leading-tight text-brand-700",
         )}
       >
         No cover
@@ -56,9 +57,9 @@ export function AlbumCover({
   }
   const isLoaded = loaded === src;
   return (
-    <div className={cx(dims, "relative shrink-0 overflow-hidden rounded-lg bg-slate-100")}>
+    <div className={cx(dims, "relative shrink-0 overflow-hidden bg-brand-50")}>
       {isLoaded ? null : (
-        <div aria-hidden className="absolute inset-0 animate-pulse bg-slate-200" />
+        <div aria-hidden className="absolute inset-0 animate-pulse bg-brand-100" />
       )}
       {/* External covers (Cover Art Archive / Spotify CDN): plain <img> avoids proxying them. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}

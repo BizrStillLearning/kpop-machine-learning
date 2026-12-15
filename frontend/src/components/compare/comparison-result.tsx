@@ -35,7 +35,7 @@ function PopularityChart({ albums }: { albums: AlbumComparisonItem[] }) {
   const anyValue = albums.some((a) => a.spotify_metrics.popularity !== null);
   return (
     <Card className="p-4 sm:p-5">
-      <h3 className="text-sm font-semibold text-slate-900">Spotify popularity (0–100)</h3>
+      <h3 className="font-display text-lg tracking-wide text-ink">Spotify popularity (0–100)</h3>
       <p className="mt-1 text-xs text-slate-500">
         Indikator algoritmik Spotify — bukan jumlah stream aktual.
       </p>
@@ -61,6 +61,30 @@ function PopularityChart({ albums }: { albums: AlbumComparisonItem[] }) {
   );
 }
 
+/** Track count is catalog metadata (MusicBrainz), so it is comparable even without platform data. */
+function TrackCountChart({ albums }: { albums: AlbumComparisonItem[] }) {
+  const max = Math.max(0, ...albums.map((a) => a.track_count ?? 0));
+  return (
+    <Card className="p-4 sm:p-5">
+      <h3 className="font-display text-lg tracking-wide text-ink">Jumlah lagu</h3>
+      <p className="mt-1 text-xs text-slate-500">Dari tracklist MusicBrainz.</p>
+      <ul className="mt-4 space-y-3" aria-label="Grafik jumlah lagu">
+        {albums.map((a) => (
+          <li
+            key={a.id}
+            className="grid grid-cols-1 gap-1 sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-3"
+          >
+            <span className="truncate text-sm text-slate-700">
+              {a.title} <span className="text-slate-500">· {a.artist.name}</span>
+            </span>
+            <ScoreBar value={a.track_count} max={max || 1} label={`Jumlah lagu ${a.title}`} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export function ComparisonResult({ data }: { data: CompareResponse }) {
   const { albums } = data;
   const topPopularity = maxOf(albums.map((a) => a.spotify_metrics.popularity));
@@ -71,7 +95,10 @@ export function ComparisonResult({ data }: { data: CompareResponse }) {
 
   return (
     <div className="space-y-4" aria-label="Hasil perbandingan">
-      <PopularityChart albums={albums} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TrackCountChart albums={albums} />
+        <PopularityChart albums={albums} />
+      </div>
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto" data-testid="comparison-scroll">

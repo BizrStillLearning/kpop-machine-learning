@@ -335,6 +335,7 @@ npm run dev                 # http://localhost:3000; berhenti dengan error bila 
 | Frontend | http://localhost:3000 |
 | Direktori grup | http://localhost:3000/groups |
 | Katalog album | http://localhost:3000/albums |
+| Detail album | http://localhost:3000/albums/{id} |
 | Backend API | http://localhost:8000/api/v1 |
 | API documentation (Swagger) | http://localhost:8000/docs |
 | Health check | http://localhost:8000/api/v1/health |
@@ -375,6 +376,8 @@ Lakukan berurutan. Catat nomor langkah, URL, perilaku yang terlihat, dan screens
 | 12 | Detail grup | Lihat kartu "Album" | Grid album beserta artwork (atau "No cover" bila tidak ada artwork), jumlah album, dan link "Buka di Katalog Album" |
 | 12a | http://localhost:3000/albums | Ketik grup "ITZY", lalu pilih Tipe "EP" dan Tahun "2019" | Hanya EP ITZY tahun 2019; kosongkan filter → album dari banyak grup |
 | 12b | /albums | Klik nama grup pada kartu album | Membuka detail grup tersebut |
+| 12c | /albums | Klik artwork atau judul album | Detail album: cover besar, tracklist, link Spotify/MusicBrainz bila ada, status metrik, catatan video YouTube PENDING |
+| 12d | Semua halaman, lebar < 1024px | Klik ikon menu, lalu tekan Tab | Menu seluler terbuka; fokus terlihat (ring ungu); "Lewati ke konten utama" muncul saat Tab pertama |
 | 13 | Detail grup | Klik "Buka di Spotify" / "Buka channel" / "MusicBrainz" | Tab baru ke halaman yang benar |
 | 14 | Detail grup | Lihat kartu "Video YouTube" | Pemberitahuan PENDING compliance (perilaku yang benar saat ini) |
 | 15 | http://localhost:3000/groups/00000000-0000-0000-0000-000000000000 | — | "Grup tidak ditemukan" |

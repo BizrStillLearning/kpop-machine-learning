@@ -43,7 +43,7 @@ export function AlbumSearch({
         placeholder="Contoh: judul album atau nama artis"
         maxLength={200}
         autoComplete="off"
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+        className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base shadow-sm sm:text-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
       />
 
       {!debounced ? (
@@ -82,7 +82,7 @@ export function AlbumSearch({
                   aria-label={
                     selected ? `${album.title} sudah dipilih` : `${actionLabel} ${album.title}`
                   }
-                  className="shrink-0 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                  className="shrink-0 min-h-11 rounded-full bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                 >
                   {selected ? "Dipilih" : full ? "Penuh" : actionLabel}
                 </button>

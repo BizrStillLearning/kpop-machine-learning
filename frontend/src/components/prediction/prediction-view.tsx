@@ -78,7 +78,7 @@ export function PredictionView() {
   return (
     <div className="space-y-6">
       <section aria-labelledby="model-status-heading" className="space-y-3">
-        <h2 id="model-status-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="model-status-heading" className="font-display text-xl tracking-wide text-ink">
           Status model
         </h2>
         {models.status === "error" ? (
@@ -114,7 +114,7 @@ export function PredictionView() {
       </section>
 
       <section aria-labelledby="album-heading" className="space-y-3">
-        <h2 id="album-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="album-heading" className="font-display text-xl tracking-wide text-ink">
           Pilih album
         </h2>
         {album ? (
@@ -137,14 +137,14 @@ export function PredictionView() {
 
       <section aria-labelledby="result-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="result-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="result-heading" className="font-display text-xl tracking-wide text-ink">
             Estimasi penjualan
           </h2>
           <button
             type="button"
             disabled={!album || !models.data || unavailable || prediction.status === "loading"}
             onClick={() => album && setRequest((r) => ({ albumId: album.id, n: (r?.n ?? 0) + 1 }))}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+            className="min-h-11 rounded-full bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
           >
             {prediction.status === "loading" ? "Menghitung…" : "Prediksi 7 & 30 hari"}
           </button>

@@ -169,3 +169,4 @@ Format respons & error sama dengan endpoint lain (`{"error":{"code","message","d
 - `GET /api/v1/groups` — parameter baru:
   - `has_albums` (bool).
   - `spotify_linked` (bool). `spotify_linked=false` adalah daftar grup yang belum tertaut ke Spotify.
+- `GET /api/v1/groups` — field baru `latest_album_cover_url`: artwork album terbaru milik grup itu sendiri (null bila tidak ada). Dipakai sebagai cover kartu grup.

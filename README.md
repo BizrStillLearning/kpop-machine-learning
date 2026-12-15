@@ -90,9 +90,9 @@ python -m venv .venv
 .\.venv\Scripts\pip install -e ..\ml          # runtime prediksi (Stage 4); opsional
 cd ..
 
-# Frontend (npm, sesuai package-lock.json)
+# Frontend (npm; lockfile frontend/package-lock.json)
 cd frontend
-npm ci
+npm install        # atau `npm ci` untuk instalasi persis sesuai lockfile
 cd ..
 ```
 
@@ -193,6 +193,7 @@ Jalankan setiap layanan di terminal PowerShell terpisah, dengan urutan berikut.
 | Frontend | http://localhost:3000 |
 | Groups Directory | http://localhost:3000/groups |
 | Albums Catalog | http://localhost:3000/albums |
+| Album Detail | http://localhost:3000/albums/{id} |
 | Top Albums This Month | http://localhost:3000/rankings |
 | Album Comparison | http://localhost:3000/compare |
 | Album Sales Prediction | http://localhost:3000/predictions |
@@ -210,13 +211,14 @@ Jalankan setiap layanan di terminal PowerShell terpisah, dengan urutan berikut.
 | **Groups Directory** (`/groups`) | Cari nama grup, lalu filter generasi (Gen 3–5), tipe, atau status. Klik kartu grup untuk melihat detail: member, album beserta artwork, dan tautan platform | Aktif; data MusicBrainz |
 | **Albums Catalog** (`/albums`) | Cari judul album, lalu filter grup/artis, tahun rilis, dan tipe (Album/EP). Klik nama grup untuk membuka detailnya. Dari detail grup, "Buka di Katalog Album" menampilkan album grup itu saja | Aktif; 1.706 album dari 361 grup |
 | **Top Albums This Month** (`/rankings`) | Pilih bulan untuk melihat ranking bulan tersebut | **Terbatas:** perhitungan `BLOCKED` sampai keputusan `PENDING` diambil (cara menangani nilai seri, ukuran kohort minimum, metode sinyal Spotify). Data YouTube nonaktif (PENDING compliance). Karena *Complete Data Default*, tidak ada album yang masuk ranking utama. Halaman menampilkan alasannya |
+| **Album Detail** (`/albums/{id}`) | Klik artwork atau judul album di mana pun. Menampilkan cover besar, grup, tipe, tanggal, tracklist, link Spotify/MusicBrainz, dan status metrik. Tombol "Bandingkan album ini" membuka `/compare` | Aktif. Video terkait PENDING (YouTube compliance) |
 | **Album Comparison** (`/compare`) | Cari album dari seluruh katalog, pilih 2–4 album (boleh dari grup berbeda), lalu klik bandingkan. URL hasil dapat dibagikan | Aktif. Metadata album (tanggal, tipe, jumlah lagu, artwork) tampil. Metrik Spotify kosong karena credential ditolak dan `popularity` sudah dihapus dari Spotify API; metrik YouTube PENDING. Nilai kosong tidak diganti 0 |
 | **Album Sales Prediction** (`/predictions`) | Pilih album dan horizon 7 atau 30 hari | **Tidak tersedia:** belum ada dataset penjualan berlisensi, sehingga tidak ada model terlatih. API mengembalikan `503 MODEL_UNAVAILABLE`, dan halaman menampilkan statusnya. Tidak ada prediksi palsu |
 
 ### Troubleshooting
 | Gejala | Solusi |
 | :--- | :--- |
-| `Port 3000 is already in use by another program` | Cari pemakainya: `netstat -ano \| findstr :3000`, lalu `Get-Process -Id <PID>`. Tutup program itu dengan cara normalnya (mis. keluar dari aplikasinya). Bila tidak bisa, jalankan sementara di port lain dengan `npx next dev -p 3002`, lalu tambahkan `http://localhost:3002` ke `ALLOWED_ORIGINS` dan restart backend |
+| `Port 3000 is already in use by another program` | `npm run dev` sengaja berhenti, tidak pindah ke 3001. Cari pemakainya: `netstat -ano \| findstr :3000`, lalu `Get-Process -Id <PID>` dan `Get-CimInstance Win32_Process -Filter "ProcessId=<PID>" \| Select Name,CommandLine`. Bila itu dev server lama proyek ini (`node.exe ... kpop-machine-learning\frontend\...next...`), hentikan dengan `Stop-Process -Id <PID>`. Bila itu aplikasi lain (mis. `gowa.exe` dari Coucou, yang memakai `127.0.0.1:3000`), tutup aplikasi itu dengan cara normalnya atau ubah port-nya di pengaturan aplikasi tersebut. Bila tidak bisa, jalankan frontend sementara secara eksplisit dengan `npx next dev -p 3002` dan tambahkan `http://localhost:3002` ke `ALLOWED_ORIGINS` |
 | Database connection error (`kpop db-check` → `unavailable`) | Pastikan Docker Desktop berjalan dan `docker ps` menampilkan `kpop-postgres` *healthy*. Port harus 5433. Periksa `DATABASE_URL` dan `docker logs kpop-postgres` |
 | Missing environment variables | Pesan seperti `MUSICBRAINZ_USER_AGENT is required` berarti variabel itu belum diisi di `.env`. Baris `KEY=` kosong dianggap tidak diisi. Cek dengan perintah di Environment Configuration |
 | Spotify `400 invalid_client` | Client ID/Secret salah, sudah di-*rotate*, atau app dihapus. Salin ulang dari Spotify Dashboard → app → *Settings*, perbarui `.env`, restart backend. Verifikasi dengan `.\.venv\Scripts\pytest tests/live -m live` dari folder `backend` |
@@ -240,6 +242,7 @@ cd ..\frontend; npm test; npm run lint; npm run build
 
 | Dokumen | Deskripsi Singkat |
 | :--- | :--- |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identitas visual, token warna, tipografi, dan komponen UI |
 | [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Latar belakang, strategi *Staged Development*, keputusan `CONFIRMED`, dan *remaining `PENDING`* |
 | [docs/PRD.md](docs/PRD.md) | Product Requirements Document untuk fitur aktif (Stage 2) dan fitur *deferred* (Stage 3–4) |
 | [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | Arsitektur bertahap, desain *Data Foundation* Stage 1, snapshot, dan retensi YouTube |

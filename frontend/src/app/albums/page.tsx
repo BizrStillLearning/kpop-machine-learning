@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AlbumsCatalog } from "@/components/albums/albums-catalog";
+import { PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Katalog Album" };
 
@@ -15,13 +16,10 @@ export default async function AlbumsPage({
   const artistId = artist_id && UUID.test(artist_id) ? artist_id : undefined;
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Katalog Album</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Album dan EP dari seluruh grup di katalog, dengan pencarian dan filter grup, tahun, serta
-          tipe rilisan.
-        </p>
-      </header>
+      <PageHeader eyebrow="Katalog" title="Album K-pop">
+        Album dan EP dari seluruh grup di katalog. Cari judul, saring berdasarkan grup, tahun, atau
+        tipe rilisan, lalu buka detail album untuk melihat tracklist.
+      </PageHeader>
       <AlbumsCatalog
         // Remount when the URL filter changes (e.g. navigating from another group).
         key={artistId ?? "all"}
