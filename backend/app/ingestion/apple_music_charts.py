@@ -3,7 +3,8 @@
 - Each storefront is fetched and stored in its own transaction: a failing storefront is recorded
   as an error and does not stop the others (run status `partial`).
 - Idempotent per day: the rows of (platform, storefront, chart_type, chart, snapshot_date) are
-  replaced as a whole; earlier days stay as history.
+  replaced as a whole; earlier days stay as history. A chart with nothing to store is an error
+  and never replaces a stored snapshot.
 - Albums are linked only by exact UPC match with `albums.barcode` (MusicBrainz). Titles are never
   used to match, and album metadata is never changed from chart data.
 - A chart position is a popularity order, not a stream count.
@@ -18,9 +19,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.errors import AppError
+from app.core.errors import AppError, ExternalAPIError
 from app.db.enums import IngestionSource
 from app.db.models import Album, ChartEntry
 from app.ingestion import normalize as nz
@@ -72,6 +74,8 @@ def store_chart(
     chart: str = DEFAULT_CHART,
 ) -> tuple[int, int]:
     """Replace one storefront's chart for `snapshot`. Returns (entries, linked albums)."""
+    if not any(item.album.attributes for item in items):
+        raise ExternalAPIError("apple_music: chart has no albums to store", source=PLATFORM)
     session.execute(
         delete(ChartEntry).where(
             ChartEntry.platform == PLATFORM,
@@ -143,22 +147,27 @@ class AppleMusicChartIngestion:
         run_id = tracker.start()
         now = self._now()
         result = AppleMusicChartResult(str(run_id), "", now.date().isoformat())
-        for storefront in self._storefronts:
-            try:
-                items = self._client.album_chart(
-                    storefront, limit=self._limit, max_pages=self._max_pages
-                )
-                with self._factory() as session, session.begin():
-                    entries, linked = store_chart(
-                        session, run_id, storefront, items, now.date(), now
+        try:
+            for storefront in self._storefronts:
+                try:
+                    items = self._client.album_chart(
+                        storefront, limit=self._limit, max_pages=self._max_pages
                     )
-            except AppError as exc:  # one storefront failing must not stop the others
-                tracker.stats.record_error(f"{storefront}: {exc}")
-                result.failed_storefronts.append(storefront)
-                continue
-            tracker.stats.processed += entries
-            result.entries += entries
-            result.linked_albums += linked
-            result.storefronts[storefront] = entries
+                    with self._factory() as session, session.begin():
+                        entries, linked = store_chart(
+                            session, run_id, storefront, items, now.date(), now
+                        )
+                except (AppError, ValueError, SQLAlchemyError) as exc:
+                    # one storefront failing must not stop the others
+                    tracker.stats.record_error(f"{storefront}: {exc}")
+                    result.failed_storefronts.append(storefront)
+                    continue
+                tracker.stats.processed += entries
+                result.entries += entries
+                result.linked_albums += linked
+                result.storefronts[storefront] = entries
+        except Exception as exc:
+            tracker.finish(fatal_error=f"{type(exc).__name__}: {exc}")
+            raise
         result.status = tracker.finish().value
         return result

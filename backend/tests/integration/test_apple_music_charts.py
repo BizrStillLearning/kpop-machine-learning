@@ -122,3 +122,74 @@ def test_all_storefronts_failing_marks_run_failed_and_stores_nothing(
     result = _ingest(factory, key_pair[0], {"kr": httpx.Response(503), "id": httpx.Response(401)})
     assert result.status == "failed" and result.entries == 0
     assert session.execute(select(func.count()).select_from(ChartEntry)).scalar_one() == 0
+
+
+def _titles(session: Session, storefront: str) -> list[str]:
+    stmt = select(ChartEntry.title).where(ChartEntry.storefront == storefront)
+    return list(session.execute(stmt.order_by(ChartEntry.position)).scalars())
+
+
+def _last_run(session: Session) -> IngestionRun:
+    stmt = select(IngestionRun).order_by(IngestionRun.started_at.desc()).limit(1)
+    return session.execute(stmt).scalar_one()
+
+
+@pytest.mark.parametrize(
+    "empty",
+    [
+        chart_page([]),
+        {"results": {}},
+        chart_page([{"id": "1", "type": "albums"}]),  # nothing storable: no attributes
+    ],
+    ids=["no-data", "no-chart", "no-attributes"],
+)
+def test_empty_chart_keeps_the_snapshot_and_is_a_failure(
+    factory: sessionmaker[Session],
+    session: Session,
+    key_pair: tuple[Path, Any],
+    empty: dict[str, Any],
+) -> None:
+    _ingest(factory, key_pair[0], {"kr": chart_page([album(1), album(2)])})
+
+    result = _ingest(factory, key_pair[0], {"kr": empty, "id": chart_page([album(3)])})
+    assert result.status == "partial" and result.failed_storefronts == ["kr"]
+    assert result.storefronts == {"id": 1} and result.entries == 1
+    assert _titles(session, "kr") == ["Chart Album 1", "Chart Album 2"]
+    assert "kr: " in (_last_run(session).error_summary or "")
+
+    result = _ingest(factory, key_pair[0], {"kr": empty})  # only storefront: the run failed
+    assert result.status == "failed" and result.entries == 0
+    assert len(_titles(session, "kr")) == 2
+
+
+def test_database_error_is_isolated_and_rolls_back_only_its_storefront(
+    factory: sessionmaker[Session], session: Session, key_pair: tuple[Path, Any]
+) -> None:
+    _ingest(factory, key_pair[0], {"kr": chart_page([album(1), album(2)])})
+
+    too_long = album(3) | {"id": "9" * 40}  # chart_entries.external_album_id is VARCHAR(32)
+    result = _ingest(
+        factory, key_pair[0], {"kr": chart_page([too_long]), "id": chart_page([album(4)])}
+    )
+    assert result.status == "partial" and result.failed_storefronts == ["kr"]
+    assert _titles(session, "kr") == ["Chart Album 1", "Chart Album 2"]  # DELETE rolled back
+    assert _titles(session, "id") == ["Chart Album 4"]
+    run = _last_run(session)
+    assert run.status == "partial" and run.finished_at is not None
+
+
+def test_unexpected_error_finishes_the_run_as_failed_and_is_raised(
+    factory: sessionmaker[Session],
+    session: Session,
+    key_pair: tuple[Path, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(AppleMusicClient, "album_chart", boom)
+    with pytest.raises(RuntimeError):
+        _ingest(factory, key_pair[0], {"kr": chart_page([album(1)])})
+    run = _last_run(session)
+    assert run.status == "failed" and run.finished_at is not None
+    assert "RuntimeError: boom" in (run.error_summary or "")
