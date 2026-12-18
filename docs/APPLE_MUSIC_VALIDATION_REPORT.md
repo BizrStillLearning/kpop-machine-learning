@@ -6,29 +6,32 @@ Tanggal: 18 Desember 2026. Kode yang diperiksa: branch `fix/apple-music-ingestio
 
 ## 1. Kesimpulan Singkat
 
-**Integrasi belum siap untuk ingestion data aktual.** Penyebabnya:
+**Pembaruan 18 Desember 2026:** perbaikan P0 (`ab231d4`) sudah masuk `origin/main` lewat PR #9 (`6c9d4a9`). Isi `origin/main` identik dengan commit yang divalidasi laporan ini. Karena itu, sebutan "branch perbaikan" di bagian 3 sekarang juga berlaku untuk `main`.
 
-1. **Perbaikan P0 belum ada di `main`.** `main` (`736a585`) masih memuat dua bug: chart kosong menghapus snapshot hari itu, dan error database meninggalkan run berstatus `running`. Perbaikannya baru ada di branch `fix/apple-music-ingestion-integrity`.
-2. **Live validation BLOCKED.** Credential Apple belum ada, sehingga belum satu pun request dikirim ke Apple.
-3. **Pemotongan chart tidak terdeteksi.** Chart yang terpotong tersimpan sebagai sukses tanpa peringatan.
+**Integrasi tetap belum siap untuk ingestion data aktual.** Penyebab yang tersisa:
 
-Semua hasil di bawah membuktikan perilaku kode terhadap respons tiruan, bukan terhadap API Apple.
+1. **Live validation BLOCKED.** Credential Apple belum ada, sehingga belum satu pun request dikirim ke Apple.
+2. **Pemotongan chart tidak terdeteksi.** Chart yang terpotong tersimpan sebagai sukses tanpa peringatan (M2).
+
+Perbaikan P0 menutup dua bug penyimpanan. Perbaikan itu tidak membuktikan bahwa integrasi berjalan dengan API Apple. Semua hasil test di bawah memakai respons tiruan.
 
 ## 2. Status Setiap Komponen
 
-| Komponen | Status | Keterangan |
-| :--- | :--- | :--- |
-| Konfigurasi | BLOCKED | Tiga variabel wajib belum ada di `.env` |
-| Developer token | Lulus (mock) | Belum pernah diterima server Apple |
-| Pengambilan chart | Lulus (mock), ada celah | Pemotongan chart tidak terdeteksi (M2) |
-| Mapping ke katalog | Lulus (mock), hasil nyata belum diketahui | Hanya lewat UPC. Tingkat kecocokan belum terukur |
-| Penyimpanan snapshot | Lulus di branch perbaikan, **gagal di `main`** | M1 |
-| Penanganan error | Lulus (mock) | Detail error Apple tidak tersimpan (M7) |
-| Idempotency | Lulus | Dijamin oleh penggantian per hari dan constraint unik |
-| Scheduler | Belum aktif | Job tersedia, penjadwal tidak ada (M3) |
-| Observability | Sebagian | M4, M6, M7 |
-| Live validation | BLOCKED | Menunggu credential |
-| Data aktual | 0 | 0 entri chart dan 0 run Apple Music |
+Tiga kolom status menjawab pertanyaan yang berbeda: apakah kodenya ada di `main`, apakah lulus automated test dengan respons tiruan, dan apakah terbukti dengan API Apple.
+
+| Komponen | Implementasi di `main` | Automated test (mock) | Live API | Keterangan |
+| :--- | :--- | :--- | :--- | :--- |
+| Konfigurasi | Ada | Lulus | BLOCKED | Tiga variabel wajib belum ada di `.env` |
+| Developer token | Ada | Lulus | BLOCKED | Belum pernah diterima server Apple |
+| Pengambilan chart | Ada, dengan celah | Lulus | BLOCKED | Pemotongan chart tidak terdeteksi (M2) |
+| Mapping ke katalog | Ada | Lulus | BLOCKED | Hanya lewat UPC. Tingkat kecocokan belum terukur |
+| Penyimpanan snapshot | Ada, termasuk perbaikan P0 | Lulus | BLOCKED | M1 selesai |
+| Penanganan error | Ada | Sebagian lulus, sisanya diuji dengan skrip sementara | BLOCKED | Detail error Apple tidak tersimpan (M7) |
+| Idempotency | Ada | Lulus | BLOCKED | Penggantian per hari dan constraint unik. Dua run bersamaan belum diuji |
+| Scheduler | Job ada, penjadwal tidak ada | Belum ada test permanen | Tidak berlaku | M3 |
+| Observability | Sebagian | Sebagian | Tidak berlaku | M4, M6, M7 |
+
+Data aktual pada saat validasi: 0 entri chart dan 0 run Apple Music.
 
 ## 3. Hasil Pemeriksaan Source Code
 
@@ -122,7 +125,7 @@ Hasil ini juga melengkapi `test_schema.py` (15 test) yang belum dijalankan dalam
 
 | ID | Prioritas | Masalah | Bukti |
 | :--- | :---: | :--- | :--- |
-| M1 | P0 | Perbaikan P0 belum digabungkan ke `main` | `ab231d4` bukan bagian dari `origin/main` |
+| M1 | P0, **selesai** | Perbaikan P0 belum digabungkan ke `main`. Sudah diperbaiki dan di-merge lewat PR #9 | `ab231d4` adalah bagian dari `origin/main` (`6c9d4a9`). Test ulang setelah merge: 9 test ingestion Apple Music dan 92 test tanpa database lulus |
 | M2 | P1 | Chart terpotong disimpan sebagai lengkap, tanpa peringatan. Bisa mengganti snapshot yang lebih lengkap pada hari yang sama | Uji tiruan: berhenti di 5 halaman walaupun `next` masih ada, tanpa log. Halaman 2 tanpa chart: 1 entri, dianggap sukses |
 | M3 | P1 | Tidak ada penjadwal, sehingga histori harian tidak akan terbentuk | `SCHEDULER_ENABLED_JOBS` kosong, tidak ada cron |
 | M4 | P1 | Run `partial` terlihat sukses bagi penjadwal | Uji tiruan: status job `succeeded` |
@@ -134,7 +137,7 @@ Hasil ini juga melengkapi `test_schema.py` (15 test) yang belum dijalankan dalam
 | M10 | P2 | Jumlah entri ikut menghitung item tanpa atribut (B7 di laporan audit) | Laporan audit |
 | M11 | P2 | `.env.example` lokal belum memuat variabel `APPLE_MUSIC_*` | Pencarian di file |
 
-M2 bisa naik menjadi P0 bila uji live menunjukkan chart memang melebihi batas halaman.
+Tidak ada lagi masalah P0 yang terbuka. M2 sampai M11 masih terbuka. M2 bisa naik menjadi P0 bila uji live menunjukkan chart memang melebihi batas halaman.
 
 ## 6. Persyaratan Live Validation
 
@@ -151,7 +154,7 @@ Variabel `APPLE_MUSIC_STOREFRONTS`, `APPLE_MUSIC_CHART_LIMIT`, dan `APPLE_MUSIC_
 
 ### 6.2 Urutan pengujian
 
-1. Gabungkan perbaikan P0 ke `main`.
+1. Gabungkan perbaikan P0 ke `main`. **Selesai** (PR #9). Pastikan `main` lokal sudah diperbarui sebelum pengujian.
 2. Jalankan test live tanpa penyimpanan, dari folder `backend`: `pytest tests/live -m live -k apple_music`.
 3. Periksa respons asli untuk KR dan ID sesuai kriteria di bawah.
 4. Jalankan ingestion pertama ke database non-production, lalu jalankan lagi pada hari yang sama untuk memastikan jumlah baris tidak bertambah.
@@ -173,9 +176,9 @@ Test live yang ada hanya meminta 10 album dari satu halaman. Test itu membuktika
 
 ## 7. Rekomendasi Perbaikan
 
-Semua butir belum dikerjakan dan menunggu persetujuan.
+Butir 1 sudah selesai. Butir lainnya belum dikerjakan dan menunggu persetujuan.
 
-1. **Sekarang:** gabungkan `fix/apple-music-ingestion-integrity` ke `main` (M1).
+1. **Selesai:** perbaikan P0 digabungkan ke `main` (M1).
 2. **Sebelum ingestion pertama:** perlakukan `next` yang tersisa di batas halaman sebagai kegagalan atau peringatan (M2). Simpan kode error Apple agar uji live mudah dilacak (M7).
 3. **Setelah uji live:** tentukan batas halaman dan penanganan halaman kosong berdasarkan respons asli. Putuskan M5 dan M8 dengan cara yang sama.
 4. **Sebelum pengumpulan harian:** sediakan penjadwal (M3), buat run `partial` terlihat (M4), dan simpan hasil per storefront (M6).
@@ -188,8 +191,14 @@ Peran Apple Music dalam ranking tetap PENDING. Bobot Spotify 50% / YouTube 50% d
 | Tahap | Siap? | Syarat |
 | :--- | :--- | :--- |
 | Uji live tanpa penyimpanan | Belum | Credential |
-| Ingestion pertama ke database non-production | Belum | Credential, M1, dan sebaiknya M2 |
+| Ingestion pertama ke database non-production | Belum | Credential, uji live lulus, dan sebaiknya M2. Syarat M1 sudah terpenuhi |
 | Ingestion harian | Belum | Uji live lulus, M2, M3, dan M4 |
 | Dipakai di ranking atau tampilan | Belum | Data nyata dan keputusan pemilik proyek |
 
-Logika utama berperilaku sesuai rancangan terhadap respons tiruan. Kesesuaiannya dengan API Apple yang sebenarnya **belum terbukti**.
+Kesiapan menurut jenis bukti:
+
+- **Implementasi:** perbaikan P0 sudah ada di `main`. Celah P1 (M2, M3, M4) masih terbuka.
+- **Automated test:** lulus dengan respons tiruan.
+- **Live API:** BLOCKED. Kesesuaian dengan API Apple yang sebenarnya **belum terbukti**.
+
+Selesainya P0 tidak mengubah kesimpulan: integrasi belum siap untuk ingestion live.
