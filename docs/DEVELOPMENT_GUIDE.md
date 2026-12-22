@@ -131,13 +131,13 @@ npm run dev                                                       # http://local
 | :--- | :--- |
 | `kpop db-check` | Cek koneksi database |
 | `kpop ingest musicbrainz --artist-mbid <MBID> [--from-watchlist]` | Ingest artis + *release group* (butuh `MUSICBRAINZ_USER_AGENT`) |
-| `kpop ingest spotify-snapshot [--album-id <UUID>]` | Snapshot Spotify untuk album yang sudah dipetakan |
+| `kpop ingest spotify-snapshot [--album-id <UUID>]` | Snapshot Spotify untuk album yang sudah dipetakan — **BLOCKED** sampai tinjauan Spotify Developer Terms IV.3.1.1 (lihat `SPOTIFY_FEASIBILITY_REPORT.md`) |
 | `kpop link-spotify album|artist <UUID> <SPOTIFY_ID>` | Pemetaan manual ID Spotify yang sudah diverifikasi operator |
 | `kpop jobs list` / `kpop jobs run <job> [--dry-run]` | Daftar & eksekusi job terjadwal |
 | `kpop ingest catalog [--limit N] [--query Q]` | Impor grup K-pop + member dari MusicBrainz (default: tag `k-pop`, debut ≥ 2012, satu query per tahun) |
 | `kpop ingest albums [--artist-id <UUID>] [--limit N]` | **Katalog album** semua grup katalog + artwork Cover Art Archive (±1 jam untuk ±630 grup; satu *browse* berhalaman per grup) |
 | `kpop ingest musicbrainz --from-catalog` | Jalur lama per *release group* (jauh lebih lambat); gunakan `ingest albums` |
-| `kpop ingest spotify-catalog [--artist-id <UUID>]` | Tautkan artis/album/track katalog ke Spotify (ID & UPC saja) |
+| `kpop ingest spotify-catalog [--artist-id <UUID>]` | Tautkan artis/album/track katalog ke Spotify (ID & UPC saja) — **BLOCKED** sampai tinjauan Spotify Developer Terms IV.3.1.1 (lihat `SPOTIFY_FEASIBILITY_REPORT.md`) |
 
 ## 6. Testing & Kualitas
 
@@ -219,7 +219,7 @@ cd backend
 .venv/Scripts/alembic upgrade head                 # migrasi 0002 (aditif)
 .venv/Scripts/kpop ingest catalog                   # ±12 menit untuk ±630 grup (1 req/detik)
 .venv/Scripts/kpop ingest musicbrainz --from-catalog   # album; berjam-jam untuk seluruh katalog
-.venv/Scripts/kpop ingest spotify-catalog           # butuh kredensial Spotify yang valid
+.venv/Scripts/kpop ingest spotify-catalog           # BLOCKED: tinjauan Spotify Developer Terms
 ```
 Status (tanpa *credential*): `GET /api/v1/integrations/status` → status per integrasi, waktu sinkron terakhir, kuota YouTube, jumlah cakupan katalog, dan daftar `PENDING`.
 
@@ -296,7 +296,7 @@ python -m venv .venv                                 # sekali saja
 .\.venv\Scripts\kpop ingest catalog                                # ±12 menit, ±630 grup + member (MusicBrainz)
 .\.venv\Scripts\kpop ingest albums                                 # album + artwork semua grup (±1 jam)
 .\.venv\Scripts\kpop ingest albums --artist-id <UUID>             # album satu grup (cepat)
-.\.venv\Scripts\kpop ingest spotify-catalog                        # butuh credential Spotify yang valid
+.\.venv\Scripts\kpop ingest spotify-catalog                        # BLOCKED: tinjauan Spotify Developer Terms
 ```
 Semua perintah *idempotent* (aman diulang) dan tidak menghapus data. Data tersimpan di volume Docker, jadi tetap ada setelah restart. **Jangan** menjalankan `docker compose down -v`: opsi `-v` menghapus volume database.
 

@@ -190,3 +190,25 @@ def test_env_template_parses_with_empty_values(tmp_path) -> None:  # type: ignor
     )
     s = Settings(_env_file=env)  # type: ignore[call-arg]
     assert s.ranking_min_cohort_size is None and s.ranking_tie_method == ""
+
+
+# -- Spotify credential status (B5) --------------------------------------------------------------
+def test_spotify_credential_status_needs_a_real_authentication_for_configured() -> None:
+    from datetime import UTC, datetime
+
+    from app.services.integration_status import spotify_credential_status
+
+    ok = make_settings(spotify_client_id="a" * 32, spotify_client_secret="b" * 32)
+    assert spotify_credential_status(make_settings(spotify_client_id=""), None) == "MISSING"
+    same = make_settings(spotify_client_id="a" * 32, spotify_client_secret="a" * 32)
+    assert spotify_credential_status(same, datetime.now(UTC)) == "INVALID"
+    assert spotify_credential_status(ok, None) == "UNVERIFIED"  # set, never authenticated
+    assert spotify_credential_status(ok, datetime.now(UTC)) == "CONFIGURED"
+
+
+def test_spotify_storage_cli_commands_are_blocked(capsys) -> None:  # type: ignore[no-untyped-def]
+    from app.cli import main
+
+    for command in (["ingest", "spotify-catalog"], ["ingest", "spotify-snapshot"]):
+        assert main(command) == 2
+        assert "IV.3.1.1" in capsys.readouterr().out

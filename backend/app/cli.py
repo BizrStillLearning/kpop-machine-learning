@@ -83,17 +83,10 @@ def cmd_ingest_albums(args: argparse.Namespace) -> int:
 
 
 def cmd_ingest_spotify_catalog(args: argparse.Namespace) -> int:
-    from app.ingestion.spotify_catalog import SpotifyCatalogSync
-    from app.integrations.spotify import SpotifyClient
+    from app.jobs.runner import SPOTIFY_STORAGE_BLOCKED
 
-    client = SpotifyClient(get_settings())
-    try:
-        ids = [uuid.UUID(a) for a in args.artist_id] if args.artist_id else None
-        result = SpotifyCatalogSync(client, make_session_factory()).run(ids)
-    finally:
-        client.close()
-    _print(result.__dict__ | {"status": result.status.value})
-    return 0 if result.status.value != "failed" else 1
+    _print({"status": "blocked", "reason": SPOTIFY_STORAGE_BLOCKED})
+    return 2
 
 
 def cmd_ingest_apple_music_charts(args: argparse.Namespace) -> int:
@@ -117,17 +110,10 @@ def cmd_ingest_apple_music_charts(args: argparse.Namespace) -> int:
 
 
 def cmd_ingest_spotify(args: argparse.Namespace) -> int:
-    from app.ingestion.spotify_pipeline import SpotifySnapshotIngestion
-    from app.integrations.spotify import SpotifyClient
+    from app.jobs.runner import SPOTIFY_STORAGE_BLOCKED
 
-    client = SpotifyClient(get_settings())
-    try:
-        ids = [uuid.UUID(a) for a in args.album_id] if args.album_id else None
-        result = SpotifySnapshotIngestion(client, make_session_factory()).run(ids)
-    finally:
-        client.close()
-    _print(result.__dict__ | {"status": result.status.value})
-    return 0 if result.status.value != "failed" else 1
+    _print({"status": "blocked", "reason": SPOTIFY_STORAGE_BLOCKED})
+    return 2
 
 
 def cmd_link_spotify(args: argparse.Namespace) -> int:
