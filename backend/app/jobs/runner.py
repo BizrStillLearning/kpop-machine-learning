@@ -158,7 +158,7 @@ def _apple_music_charts(ctx: JobContext) -> dict[str, Any]:
         limit=s.apple_music_chart_limit,
         max_pages=s.apple_music_max_pages,
     ).run()
-    if result.status == "failed":
+    if result.status != "succeeded":  # partial too: stored storefronts stay, the job is flagged
         raise JobFailed(result.__dict__)
     return result.__dict__
 
