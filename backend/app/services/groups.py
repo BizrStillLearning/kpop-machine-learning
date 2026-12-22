@@ -239,18 +239,26 @@ def group_detail(session: Session, group_id: uuid.UUID) -> GroupDetail:
             Artist.name.asc(),
         )
     ).all()
-    members = [
-        GroupMember(
+    # MusicBrainz stores one relation per attribute (e.g. "lead vocals", "task") for the same
+    # person and period: merge those into one member so a person is listed once per tenure.
+    by_tenure: dict[tuple[uuid.UUID, str | None, str | None, bool], GroupMember] = {}
+    for m, person in rows:
+        key = (person.id, m.begin, m.end, m.ended)
+        attributes = list(m.attributes or [])
+        if key in by_tenure:
+            merged = by_tenure[key].attributes
+            merged.extend(a for a in attributes if a not in merged)
+            continue
+        by_tenure[key] = GroupMember(
             artist_id=person.id,
             name=person.name,
             musicbrainz_id=person.musicbrainz_id,
             begin=m.begin,
             end=m.end,
             membership_status="former" if m.ended else "current",
-            attributes=list(m.attributes or []),
+            attributes=attributes,
         )
-        for m, person in rows
-    ]
+    members = list(by_tenure.values())
     current = len({m.artist_id for m in members if m.membership_status == "current"})
     album_count = session.execute(
         select(func.count()).select_from(Album).where(Album.artist_id == artist.id)

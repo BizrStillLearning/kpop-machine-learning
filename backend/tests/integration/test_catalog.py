@@ -260,3 +260,29 @@ def test_sync_endpoint_requires_token(factory: sessionmaker[Session]) -> None:
     # catalog_sync is not in SCHEDULER_ENABLED_JOBS here, so the background run is skipped
     ok = client.post("/api/v1/sync/jobs/catalog_sync", headers=auth)
     assert ok.status_code == 202 and ok.json()["job"] == "catalog_sync"
+
+
+def test_group_detail_lists_a_person_once_per_tenure(factory: sessionmaker[Session]) -> None:
+    def member(attributes: list[str], **span: Any) -> dict[str, Any]:
+        return {
+            "type": "member of band",
+            "target-type": "artist",
+            "direction": "backward",
+            "attributes": attributes,
+            "artist": {"id": mbid(11), "name": "Member One", "type": "Person"},
+            **span,
+        }
+
+    # MusicBrainz: one relation per attribute for the same period, plus a later second tenure
+    relations = [
+        member(["original", "lead vocals"], begin="2019-01", ended=False),
+        member(["original", "task"], begin="2019-01", ended=False),
+        member(["original"], begin="2016-01", end="2017-02", ended=True),
+    ]
+    group = _store(factory, group_payload(relations=relations))
+    body = _client(factory, make_settings()).get(f"/api/v1/groups/{group.id}").json()
+    assert body["current_member_count"] == 1
+    assert [(m["membership_status"], m["begin"], m["attributes"]) for m in body["members"]] == [
+        ("current", "2019-01", ["original", "lead vocals", "task"]),
+        ("former", "2016-01", ["original"]),
+    ]
