@@ -119,6 +119,14 @@ class AppleMusicClient:
                 if exc.http_status == 401 and attempt == 0:
                     self._tokens.invalidate()
                     continue
+                codes = _apple_error_codes(exc.details)
+                if codes:  # str(exc) is what ingestion stores in error_summary
+                    raise type(exc)(
+                        f"{exc.message} (Apple error code {', '.join(codes)})",
+                        source=exc.source,
+                        http_status=exc.http_status,
+                        details=exc.details,
+                    ) from exc
                 raise
             try:
                 data = response.json()
@@ -132,11 +140,15 @@ class AppleMusicClient:
     def album_chart(
         self, storefront: str, *, chart: str = DEFAULT_CHART, limit: int = 200, max_pages: int = 5
     ) -> list[ChartAlbum]:
-        """All pages of one album chart, following `next` (a relative path) up to max_pages."""
+        """All pages of one album chart, following `next` (a relative path) up to max_pages.
+
+        Raises instead of returning a partial chart: a truncated chart must never be stored as
+        the complete snapshot of the day.
+        """
         url = f"{self._base}/catalog/{storefront}/charts"
         params: dict[str, Any] | None = {"types": "albums", "chart": chart, "limit": limit}
         out: list[ChartAlbum] = []
-        for _ in range(max_pages):
+        for page_no in range(max_pages):
             payload = self._get(url, params)
             try:
                 charts = AMChartResponse.model_validate(payload).results.albums
@@ -148,12 +160,33 @@ class AppleMusicClient:
                 ) from exc
             page = next((c for c in charts if c.chart == chart), None)
             if page is None:
-                break
+                if page_no == 0:
+                    break  # no chart at all: ingestion treats the empty result as a failure
+                raise ExternalAPIError(
+                    f"apple_music: page {page_no + 1} of chart {chart!r} is missing; "
+                    "chart incomplete",
+                    source=SOURCE,
+                )
             for album in page.data:
                 out.append(ChartAlbum(len(out) + 1, page.chart, page.name, album))
             if not page.next:
-                break
+                return out
             if not page.next.startswith("/v1/"):
                 raise ExternalAPIError("apple_music: unexpected next link", source=SOURCE)
             url, params = f"{self._origin}{page.next}", None
+        else:
+            raise ExternalAPIError(
+                f"apple_music: chart {chart!r} has more than {max_pages} page(s) "
+                "(APPLE_MUSIC_MAX_PAGES); chart incomplete",
+                source=SOURCE,
+            )
         return out
+
+
+def _apple_error_codes(details: Any) -> list[str]:
+    """Apple's `errors[].code` values from an error body; nothing else from the body is kept."""
+    errors = details.get("errors") if isinstance(details, dict) else None
+    if not isinstance(errors, list):
+        return []
+    codes = (str(e.get("code", "")) for e in errors[:3] if isinstance(e, dict))
+    return [c for c in codes if c.isalnum() and len(c) <= 20]

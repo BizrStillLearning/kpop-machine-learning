@@ -12,8 +12,13 @@ import httpx
 import jwt
 import pytest
 
-from app.core.errors import ConfigurationError, ExternalAPIError
-from app.integrations.apple_music import AppleMusicClient, AppleMusicTokenProvider
+from app.core.errors import ConfigurationError, ExternalAPIError, ExternalNotFoundError
+from app.integrations.apple_music import (
+    TOKEN_LIFETIME_SECONDS,
+    TOKEN_RENEW_MARGIN_SECONDS,
+    AppleMusicClient,
+    AppleMusicTokenProvider,
+)
 from app.integrations.spotify import SpotifyTokenManager
 from tests.conftest import make_settings
 from tests.helpers import Recorder, no_sleep
@@ -111,15 +116,101 @@ def test_album_chart_requests_albums_and_follows_next(key_pair: tuple[Path, Any]
     assert len(rec.requests) == 2
 
 
-def test_album_chart_stops_at_max_pages(key_pair: tuple[Path, Any]) -> None:
-    def route(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200, json=chart_page([album(1)], "/v1/catalog/kr/charts?offset=1&types=albums")
-        )
+def _paged(pages: int, *, missing_from: int | None = None):  # type: ignore[no-untyped-def]
+    """Route serving `pages` pages linked by `next`; pages >= missing_from lack the chart."""
+
+    def route(request: httpx.Request) -> httpx.Response:
+        n = int(request.url.params.get("offset", "0"))
+        if missing_from is not None and n >= missing_from:
+            return httpx.Response(200, json={"results": {"albums": []}})
+        next_ = f"/v1/catalog/kr/charts?offset={n + 1}&types=albums" if n + 1 < pages else None
+        return httpx.Response(200, json=chart_page([album(n + 1)], next_))
+
+    return Recorder(route)
+
+
+def test_album_chart_fails_when_next_remains_at_max_pages(key_pair: tuple[Path, Any]) -> None:
+    rec = _paged(4)
+    client = AppleMusicClient(settings_for(key_pair[0]), http_client=rec.client(), sleep=no_sleep)
+    with pytest.raises(ExternalAPIError, match="APPLE_MUSIC_MAX_PAGES"):
+        client.album_chart("kr", max_pages=3)
+    assert len(rec.requests) == 3  # never requests beyond the limit
+
+
+def test_album_chart_ending_exactly_at_max_pages_is_complete(key_pair: tuple[Path, Any]) -> None:
+    rec = _paged(3)
+    client = AppleMusicClient(settings_for(key_pair[0]), http_client=rec.client(), sleep=no_sleep)
+    assert [i.position for i in client.album_chart("kr", max_pages=3)] == [1, 2, 3]
+
+
+def test_album_chart_fails_when_a_followed_page_lacks_the_chart(
+    key_pair: tuple[Path, Any],
+) -> None:
+    rec = _paged(3, missing_from=1)
+    client = AppleMusicClient(settings_for(key_pair[0]), http_client=rec.client(), sleep=no_sleep)
+    with pytest.raises(ExternalAPIError, match="page 2 .* missing"):
+        client.album_chart("kr")
+
+
+def test_next_link_to_another_host_is_rejected(key_pair: tuple[Path, Any]) -> None:
+    route = Recorder(
+        lambda _: httpx.Response(200, json=chart_page([album(1)], "https://evil.invalid/v1/x"))
+    )
+    client = AppleMusicClient(settings_for(key_pair[0]), http_client=route.client(), sleep=no_sleep)
+    with pytest.raises(ExternalAPIError, match="unexpected next link"):
+        client.album_chart("kr")
+    assert len(route.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "error_type", "text"),
+    [(403, ExternalAPIError, "HTTP 403"), (404, ExternalNotFoundError, "resource not found")],
+)
+def test_apple_error_code_is_in_the_message_and_secrets_are_not(
+    key_pair: tuple[Path, Any], status: int, error_type: type[ExternalAPIError], text: str
+) -> None:
+    body = {"errors": [{"id": "X", "title": "t", "detail": "d", "status": str(status),
+                        "code": f"{status}00"}]}  # fmt: skip
+    rec = Recorder(lambda _: httpx.Response(status, json=body))
+    client = AppleMusicClient(settings_for(key_pair[0]), http_client=rec.client(), sleep=no_sleep)
+    with pytest.raises(error_type) as info:
+        client.album_chart("kr")
+    message = str(info.value)
+    assert text in message and f"Apple error code {status}00" in message
+    token = rec.requests[0].headers["Authorization"].removeprefix("Bearer ")
+    assert token not in message and "PRIVATE KEY" not in message
+    assert len(rec.requests) == 1  # 403/404 are not retried
+
+
+def test_error_without_apple_code_keeps_the_plain_message(key_pair: tuple[Path, Any]) -> None:
+    rec = Recorder(lambda _: httpx.Response(403, text="Forbidden"))
+    client = AppleMusicClient(settings_for(key_pair[0]), http_client=rec.client(), sleep=no_sleep)
+    with pytest.raises(ExternalAPIError) as info:
+        client.album_chart("kr")
+    assert str(info.value) == "apple_music: HTTP 403"
+
+
+def test_timeout_is_retried_then_raises(key_pair: tuple[Path, Any]) -> None:
+    def route(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
 
     rec = Recorder(route)
-    client = AppleMusicClient(settings_for(key_pair[0]), http_client=rec.client(), sleep=no_sleep)
-    assert len(client.album_chart("kr", max_pages=3)) == 3 and len(rec.requests) == 3
+    client = AppleMusicClient(
+        settings_for(key_pair[0], http_max_retries=2), http_client=rec.client(), sleep=no_sleep
+    )
+    with pytest.raises(ExternalAPIError, match="network error after 3 attempt"):
+        client.album_chart("kr")
+    assert len(rec.requests) == 3
+
+
+def test_token_is_renewed_close_to_expiry(key_pair: tuple[Path, Any]) -> None:
+    now = {"t": 1_800_000_000.0}
+    provider = AppleMusicTokenProvider(settings_for(key_pair[0]), clock=lambda: now["t"])
+    first = provider.get()
+    now["t"] += TOKEN_LIFETIME_SECONDS - TOKEN_RENEW_MARGIN_SECONDS - 1
+    assert provider.get() == first  # still outside the renewal margin
+    now["t"] += 1
+    assert provider.get() != first
 
 
 def test_retries_429_then_succeeds_and_renews_token_once_on_401(

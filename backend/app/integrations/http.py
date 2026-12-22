@@ -86,7 +86,10 @@ def send_with_retry(
             return response
         if response.status_code == 404:
             raise ExternalNotFoundError(
-                f"{source}: resource not found", source=source, http_status=404
+                f"{source}: resource not found",
+                source=source,
+                http_status=404,
+                details=_safe_error_body(response),
             )
         if response.status_code in policy.retry_status and attempt < policy.max_retries:
             delay = policy.delay(attempt, parse_retry_after(response))
