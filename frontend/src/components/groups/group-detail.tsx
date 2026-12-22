@@ -108,11 +108,10 @@ function PlatformLink({ href, children }: { href: string; children: React.ReactN
 }
 
 function GroupHero({ g, cover }: { g: GroupDetail; cover: string | null | undefined }) {
-  const current = g.members.filter((m) => m.membership_status === "current").length;
   const stats: [string, React.ReactNode][] = [
     ["Debut", formatDate(g.debut_date) ?? g.debut_year ?? <Missing />],
     ["Label rekaman saat ini", g.current_labels.length ? g.current_labels.join(", ") : <Missing />],
-    ["Member aktif", g.members.length ? current : <Missing />],
+    ["Member aktif", g.members.length ? g.current_member_count : <Missing />],
     ["Album & EP", g.album_count],
   ];
   return (

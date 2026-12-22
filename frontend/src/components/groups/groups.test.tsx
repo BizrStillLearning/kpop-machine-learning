@@ -168,6 +168,8 @@ describe("GroupDetailView", () => {
     expect(await screen.findByRole("heading", { name: "Test Group" })).toBeInTheDocument();
     expect(screen.getByText("Member One")).toBeInTheDocument();
     expect(screen.getByText("Mantan member")).toBeInTheDocument();
+    // people counted by the backend (distinct), not membership rows
+    expect(screen.getByText("Member aktif").nextElementSibling).toHaveTextContent("5");
     expect(screen.getByRole("link", { name: "Buka di Spotify" })).toHaveAttribute(
       "href",
       detail.spotify?.url,
