@@ -31,6 +31,8 @@ def _ingest(
     def route(request: httpx.Request) -> httpx.Response:
         storefront = request.url.path.split("/")[3]
         body = charts[storefront]
+        if callable(body):
+            return body(request)
         return body if isinstance(body, httpx.Response) else httpx.Response(200, json=body)
 
     client = AppleMusicClient(
@@ -160,6 +162,49 @@ def test_empty_chart_keeps_the_snapshot_and_is_a_failure(
     result = _ingest(factory, key_pair[0], {"kr": empty})  # only storefront: the run failed
     assert result.status == "failed" and result.entries == 0
     assert len(_titles(session, "kr")) == 2
+
+
+def _endless(request: httpx.Request) -> httpx.Response:
+    """Every page links to another: more pages than max_pages (5)."""
+    n = int(request.url.params.get("offset", "0"))
+    return httpx.Response(
+        200, json=chart_page([album(n + 10)], f"/v1/catalog/kr/charts?offset={n + 1}")
+    )
+
+
+def _second_page_missing(request: httpx.Request) -> httpx.Response:
+    if request.url.params.get("offset"):
+        return httpx.Response(200, json={"results": {"albums": []}})
+    return httpx.Response(200, json=chart_page([album(10)], "/v1/catalog/kr/charts?offset=1"))
+
+
+@pytest.mark.parametrize(
+    ("incomplete", "reason"),
+    [
+        (_endless, "APPLE_MUSIC_MAX_PAGES"),
+        (_second_page_missing, "page 2"),
+        (
+            httpx.Response(403, json={"errors": [{"status": "403", "code": "40300"}]}),
+            "HTTP 403 (Apple error code 40300)",
+        ),
+    ],
+    ids=["next-at-max-pages", "followed-page-missing", "apple-error-code"],
+)
+def test_incomplete_chart_keeps_the_snapshot_and_records_why(
+    factory: sessionmaker[Session],
+    session: Session,
+    key_pair: tuple[Path, Any],
+    incomplete: Any,
+    reason: str,
+) -> None:
+    _ingest(factory, key_pair[0], {"kr": chart_page([album(1), album(2)])})
+
+    result = _ingest(factory, key_pair[0], {"kr": incomplete, "id": chart_page([album(3)])})
+    assert result.status == "partial" and result.failed_storefronts == ["kr"]
+    assert _titles(session, "kr") == ["Chart Album 1", "Chart Album 2"]
+    summary = _last_run(session).error_summary or ""
+    assert "kr: " in summary and reason in summary
+    assert "Bearer" not in summary and "PRIVATE KEY" not in summary
 
 
 def test_database_error_is_isolated_and_rolls_back_only_its_storefront(

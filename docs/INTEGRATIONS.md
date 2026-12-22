@@ -40,7 +40,7 @@ Audit 15 Desember 2026 (branch `feature/apple-music-integration`). Status di baw
 
 **Endpoint:** `GET https://api.music.apple.com/v1/catalog/{storefront}/charts?types=albums&chart=most-played&limit=200`. Sumber: dokumentasi resmi Apple Music API, halaman *Get Catalog Charts*.
 - `limit`: default 20, maksimal 200.
-- Pagination memakai `next` (path relatif, misalnya `...&offset=200`). Klien mengikuti `next` sampai `APPLE_MUSIC_MAX_PAGES` halaman.
+- Pagination memakai `next` (path relatif, misalnya `...&offset=200`). Klien mengikuti `next` sampai `APPLE_MUSIC_MAX_PAGES` halaman. Bila `next` masih ada setelah batas itu, atau halaman lanjutan tidak memuat chart, storefront dicatat gagal dan snapshot lama dipertahankan. Untuk error HTTP, `error_summary` juga memuat kode error Apple bila tersedia.
 - Respons: `results.albums[]` berisi `{chart, name, data[], href?, next?}`. Posisi chart = urutan dalam `data` (*popularity-ordered*).
 - Field album yang disimpan:
   - `id` (ID album Apple Music)
