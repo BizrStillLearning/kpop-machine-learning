@@ -27,6 +27,16 @@ export function formatNumber(value: number | null | undefined): string | null {
   return value === null || value === undefined ? null : numberFmt.format(value);
 }
 
+/** Milliseconds as m:ss, or h:mm:ss from one hour; null stays missing. */
+export function formatDuration(ms: number | null | undefined): string | null {
+  if (ms === null || ms === undefined) return null;
+  const total = Math.round(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
 export function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);

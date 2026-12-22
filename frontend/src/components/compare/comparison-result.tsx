@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 
-import { formatDate, formatDateTime, formatNumber, RELEASE_TYPE_LABEL } from "@/lib/format";
+import {
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  formatNumber,
+  RELEASE_TYPE_LABEL,
+} from "@/lib/format";
 import type { AlbumComparisonItem, CompareResponse } from "@/lib/types";
 
 import { AlbumCover, Badge, Card, DataStatusBadge, Missing, Notice, ScoreBar, Value } from "../ui";
@@ -145,6 +151,11 @@ export function ComparisonResult({ data }: { data: CompareResponse }) {
               <Row label="Jumlah lagu">
                 {albums.map((a) => (
                   <Value key={a.id} value={formatNumber(a.track_count)} />
+                ))}
+              </Row>
+              <Row label="Total durasi" hint="MusicBrainz, hanya bila semua lagu diketahui">
+                {albums.map((a) => (
+                  <Value key={a.id} value={formatDuration(a.total_duration_ms)} />
                 ))}
               </Row>
               <Row label="Spotify popularity" hint="0–100, bukan stream">

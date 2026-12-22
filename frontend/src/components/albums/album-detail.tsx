@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { api } from "@/lib/api";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatDuration } from "@/lib/format";
 import type { AlbumDetail } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
@@ -20,12 +20,6 @@ import {
   Notice,
   ScoreBar,
 } from "../ui";
-
-function duration(ms: number | null): string | null {
-  if (ms === null) return null;
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
 
 export function AlbumDetailView({ id }: { id: string }) {
   const album = useApi(`album:${id}`, (signal) => api.getAlbum(id, signal));
@@ -144,7 +138,9 @@ function Tracklist({ a }: { a: AlbumDetail }) {
               <span className="w-6 text-right tabular-nums text-slate-500">{s.track_number}</span>
               <span className="min-w-0 flex-1 truncate font-medium text-ink">{s.title}</span>
               {s.is_title_track ? <Badge tone="accent">Title track</Badge> : null}
-              <span className="tabular-nums text-slate-500">{duration(s.duration_ms) ?? ""}</span>
+              <span className="tabular-nums text-slate-500">
+                {formatDuration(s.duration_ms) ?? ""}
+              </span>
             </li>
           ))}
         </ol>

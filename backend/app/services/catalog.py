@@ -279,6 +279,18 @@ def album_details(
             ).scalars()
         }
 
+    totals: dict[uuid.UUID, int] = {}
+    for album_id, tracks, known, total in session.execute(
+        select(
+            Song.album_id, func.count(), func.count(Song.duration_ms), func.sum(Song.duration_ms)
+        )
+        .where(Song.album_id.in_(ids))
+        .group_by(Song.album_id)
+    ):
+        track_count = by_id[album_id][0].track_count
+        if total is not None and known == tracks and track_count in (None, tracks):
+            totals[album_id] = int(total)  # complete tracklist only: a partial sum is not a total
+
     songs_by_album: dict[uuid.UUID, list[Song]] = {}
     if include_children:
         for song in session.execute(
@@ -297,6 +309,7 @@ def album_details(
             release_type=album.release_type,
             release_date=album.release_date,
             track_count=album.track_count,
+            total_duration_ms=totals.get(album_id),
             cover_image_url=album.cover_image_url,
             source_ids=SourceIds(
                 musicbrainz_release_group_id=album.musicbrainz_release_group_id,

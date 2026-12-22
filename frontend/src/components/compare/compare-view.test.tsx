@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MISSING_LABEL } from "@/lib/format";
 import { comparisonItem, ids, jsonResponse, mockFetch, page, summary } from "@/test/fixtures";
 
 import { CompareView } from "./compare-view";
@@ -210,6 +211,25 @@ describe("CompareView", () => {
     fail = false;
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));
     await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+  });
+
+  it("shows total duration only when the backend reports one", async () => {
+    nav.search = `ids=${ids.a},${ids.b}`;
+    backend({
+      compareStatus: 200,
+      compareBody: {
+        albums: [
+          comparisonItem(ids.a, "A", null, { total_duration_ms: 2_400_000 }),
+          comparisonItem(ids.b, "B", null, { total_duration_ms: null }),
+        ],
+        generated_at: "2026-12-09T00:00:00Z",
+      },
+    });
+    render(<CompareView />);
+    const row = (await screen.findByRole("rowheader", { name: /Total durasi/ })).closest("tr");
+    expect(row).toHaveTextContent("40:00");
+    const cells = row?.querySelectorAll("td") ?? [];
+    expect(cells[1]).toHaveTextContent(MISSING_LABEL); // unknown, not 0:00
   });
 
   it("keeps the comparison table horizontally scrollable on small screens", async () => {
