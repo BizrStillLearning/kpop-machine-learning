@@ -1,8 +1,19 @@
 # Laporan Status MVP
 
-Tanggal: 23 Desember 2026. Basis: `main` di `12398bc` (setelah PR #13 dan #15).
+Tanggal: 23 Desember 2026. Basis: `main` di `eac05fa` (setelah PR #17 dan #18).
 
-Laporan ini mencatat yang benar-benar berjalan, dibuktikan dengan test dan pemeriksaan pada kode aktual. Rincian per sumber data ada di [`INTEGRATION_STATUS_AUDIT.md`](INTEGRATION_STATUS_AUDIT.md) dan [`SPOTIFY_FEASIBILITY_REPORT.md`](SPOTIFY_FEASIBILITY_REPORT.md).
+Laporan ini mencatat yang benar-benar berjalan, dibuktikan dengan test dan pemeriksaan pada kode aktual. Rincian per sumber data ada di:
+- [`INTEGRATION_STATUS_AUDIT.md`](INTEGRATION_STATUS_AUDIT.md);
+- [`SPOTIFY_FEASIBILITY_REPORT.md`](SPOTIFY_FEASIBILITY_REPORT.md);
+- [`YOUTUBE_COMPLIANCE_AUDIT.md`](YOUTUBE_COMPLIANCE_AUDIT.md).
+
+**Keputusan pemilik proyek yang berlaku (`CONFIRMED`):**
+- Ranking utama Top Albums This Month tetap memakai bobot 50% Spotify dan 50% YouTube. Bobot tidak diubah tanpa persetujuan.
+- Ranking utama tetap BLOCKED sampai kedua sumber memenuhi syarat ketersediaan dan compliance.
+- Spotify tidak diganti otomatis dengan Last.fm, Apple Music, atau Deezer. Sumber alternatif hanya diteliti.
+- Posisi chart Apple Music bukan jumlah streaming.
+- Data Spotify tidak dipakai untuk training ML dan tidak disimpan permanen bila bertentangan dengan Terms.
+- Metrik YouTube tidak dipakai untuk ranking sebelum compliance terbukti.
 
 ## 1. Ringkasan
 
@@ -24,10 +35,12 @@ Laporan ini mencatat yang benar-benar berjalan, dibuktikan dengan test dan pemer
 | #13 | Apple Music T2: run `partial` menjadi job `failed`. Daftar storefront kosong adalah error konfigurasi. Jumlah entri sama dengan baris tersimpan. Ada log akhir per storefront | 7 test baru, 5 di antaranya gagal pada kode lama |
 | #14 | Apple Music T3: live test mengambil chart penuh dan melaporkan jumlah halaman, entri, ID ganda, serta % UPC | Unit test `chart_report`. Live test di-skip karena credential belum ada |
 | #15 | Detail grup: satu orang ditampilkan satu kali per masa keanggotaan, dan jumlah member aktif dihitung per orang (B3) | 1 test baru yang gagal pada kode lama, plus assertion frontend |
+| #17 | Status Spotify melaporkan `MISSING`, `INVALID`, `UNVERIFIED`, atau `CONFIGURED` tanpa membuka nilai credential (B5). Job `spotify_catalog_sync` dan `spotify_snapshot`, beserta perintah CLI-nya, diblokir karena Terms IV.3.1.1 | 6 test baru, 4 di antaranya gagal pada kode lama |
+| #18 | Album Comparison: total durasi album dari tracklist MusicBrainz. Nilainya `null` bila tracklist tidak lengkap | 3 test baru (backend dan frontend). Test backend gagal pada kode lama |
 
-**Hasil di `main` setelah ketiga PR:**
-- Backend: 101 test non-DB dan 120 test DB lulus. `ruff` dan `mypy app` bersih.
-- Frontend: 61 test lulus. `tsc --noEmit` bersih.
+**Hasil di `main` setelah PR #18:**
+- Backend: 103 test non-DB dan 123 test DB lulus. `ruff` dan `mypy app` bersih.
+- Frontend: 63 test lulus. `tsc --noEmit`, `eslint`, dan `prettier` bersih.
 - Repository belum punya CI, jadi semua pemeriksaan dijalankan manual.
 
 ## 3. Status per Fitur
@@ -49,7 +62,8 @@ Satu catatan: katalog tidak diperbarui otomatis karena belum ada penjadwal (§3.
 **Berfungsi:**
 - `POST /api/v1/albums/compare` untuk 2–4 album.
 - Halaman `/compare`.
-- Perbandingan metadata katalog: judul, artis, tanggal dan tipe rilis, jumlah track, cover, dan sumber.
+- Perbandingan metadata katalog: judul, artis, tanggal dan tipe rilis, jumlah track, total durasi, cover, dan sumber.
+- Total durasi hanya ditampilkan bila semua lagu punya durasi dan tracklist cocok dengan jumlah track. Jumlah sebagian tidak pernah ditampilkan sebagai total (PR #18). Durasi MusicBrainz tersedia untuk 11.590 dari 11.951 lagu.
 - Data kosong ditampilkan sebagai "tidak tersedia", tidak pernah sebagai 0.
 
 **Belum ada:** metrik engagement. Kolom Spotify selalu `null`, karena `popularity` sudah tidak tersedia di Spotify Web API. YouTube masih dikunci compliance.
@@ -69,7 +83,7 @@ Tindakan yang dibutuhkan sama dengan §3.3, yaitu sumber metrik yang legal.
 | Penghambat | Penyebab | Dampak | Tindakan |
 | :--- | :--- | :--- | :--- |
 | Sinyal Spotify tidak ada | Spotify menghapus `popularity` dan `followers` (Feb 2026), dan tidak memulihkannya hingga changelog Des 2026 | Separuh bobot ranking tidak punya data. Ranking utama tidak mungkin terisi | **Pending Decision**, lihat §4 |
-| YouTube dikunci | Compliance YouTube API Services belum disetujui (`YOUTUBE_COMPLIANCE_APPROVED=false`) | Separuh bobot lainnya tidak punya data. Pipeline snapshot YouTube dan pemetaan video ke album juga belum dibuat | Pemilik proyek meninjau dan menyetujui compliance secara tertulis |
+| YouTube dikunci | Compliance belum disetujui (`YOUTUBE_COMPLIANCE_APPROVED=false`). Developer Policies Guide hanya mengizinkan *derived metrics* bagi developer yang sudah diaudit (sejak 1 Juni 2026), dan melarang menggabungkan data YouTube dengan data lain. Lihat `YOUTUBE_COMPLIANCE_AUDIT.md` | Separuh bobot lainnya tidak punya data. Pipeline snapshot dan pemetaan video ke album juga belum dibuat | Pemilik proyek mengajukan audit compliance YouTube dan mendapat izin tertulis untuk derived metrics dan penggabungan data |
 | Keputusan ranking | `RANKING_TIE_METHOD`, `RANKING_MIN_COHORT_SIZE`, `RANKING_SPOTIFY_SIGNAL` belum diisi | Job `monthly_ranking` menolak berjalan | Pemilik proyek mengisi ketiganya. Rekomendasi sebelumnya: `average` dan `20`. `RANKING_SPOTIFY_SIGNAL` bergantung pada §4 |
 
 **Sumber alternatif yang sudah diperiksa:**
@@ -97,7 +111,16 @@ Tindakan yang dibutuhkan sama dengan §3.3, yaitu sumber metrik yang legal.
 | Tidak ada dataset penjualan berlisensi | `sales_observations` kosong. Circle Chart melarang TDM dan ML tanpa izin. Stage 3 berstatus `NO-GO` | Model tidak bisa dilatih atau dievaluasi. Endpoint mengembalikan 503 `MODEL_UNAVAILABLE` | Pemilik proyek mendapatkan data penjualan berlisensi, lalu menyetujui manifest dataset (`approved_for_research`) |
 | Data Spotify tidak boleh untuk training | Spotify Developer Terms IV.2.1.1 | Fitur Spotify tidak boleh masuk model | Tidak ada. Ini batasan tetap |
 
-Metrik streaming tidak dipakai sebagai label penjualan, dan tidak ada data sintetis yang disajikan sebagai data asli.
+**Hasil pencarian dataset (23 Desember 2026):**
+
+| Sumber | Hasil |
+| :--- | :--- |
+| Circle Chart | Melarang "unauthorized use for AI/ML training or text and data mining (TDM)". Lisensi hanya lewat formulir kemitraan "차트제휴신청" |
+| Hanteo | Tidak punya API publik. Hanya formulir kemitraan |
+| Zenodo, data.go.kr | Tidak ditemukan dataset penjualan album K-pop dengan lisensi terbuka |
+| Kaggle | Halaman tidak dapat dibaca otomatis. NOT VERIFIED |
+
+Kesimpulan: belum ada dataset yang bisa dipakai. Status tetap **Blocked**. Metrik streaming tidak dipakai sebagai label penjualan, dan tidak ada data sintetis yang disajikan sebagai data asli.
 
 ### 3.5 Penjadwal — Pending Decision
 
@@ -113,19 +136,19 @@ Job sudah ada (`kpop jobs run <job>`) dan dikunci dengan advisory lock supaya ti
 | Integrasi | Status |
 | :--- | :--- |
 | MusicBrainz | WORKING |
-| Spotify | NOT WORKING. `SPOTIFY_CLIENT_SECRET` sama dengan ID. Setelah diperbaiki pun, hanya metadata yang tersedia |
-| YouTube | BLOCKED (kebijakan) |
+| Spotify | NOT WORKING. Status integrasi kini melaporkan `INVALID` karena `SPOTIFY_CLIENT_SECRET` sama dengan ID. Setelah diperbaiki pun, hanya metadata yang tersedia |
+| YouTube | BLOCKED (kebijakan). Tidak ada data YouTube tersimpan |
 | Apple Music | BLOCKED (credential dan T8) |
 
-**Temuan baru:** Spotify Developer Terms IV.3.1.1 melarang menyimpan Spotify Content secara permanen atau menyusunnya menjadi database. Desain `spotify_snapshot` dan penyimpanan metadata Spotify perlu ditinjau. Statusnya **Pending Decision**.
+Spotify Developer Terms IV.3.1.1 melarang menyimpan Spotify Content secara permanen atau menyusunnya menjadi database. Sejak PR #17, job `spotify_catalog_sync` dan `spotify_snapshot` selalu `BLOCKED`, termasuk bila dimasukkan ke `SCHEDULER_ENABLED_JOBS`. Belum pernah ada run Spotify, jadi tidak ada data Spotify tersimpan yang perlu dihapus. ID Spotify yang ada di katalog berasal dari URL relation MusicBrainz, bukan dari Spotify API. Penyimpanan Spotify tetap **Pending Decision**.
 
 ## 4. Keputusan yang Dibutuhkan
 
 | Keputusan | Recommendation | Konsekuensi |
 | :--- | :--- | :--- |
-| Pengganti porsi Spotify di ranking. Bobot 50/50 tidak bisa dihitung | Pemilik proyek memilih salah satu: (a) menunggu sumber metrik yang legal dan menampilkan ranking sebagai BLOCKED; (b) menyetujui sumber pengganti setelah Terms-nya ditinjau, dengan kandidat Last.fm (NOT VERIFIED) atau posisi chart Apple Music; (c) menyetujui ranking satu sumber sementara | (a) Fitur tetap kosong tetapi jujur. (b) Butuh ingestion baru dan perubahan metodologi. (c) Mengubah keputusan 50/50, jadi wajib persetujuan |
-| Compliance YouTube | Pemilik proyek meninjau YouTube API Services Developer Policies untuk penyimpanan 30 hari dan derived metrics | Tanpa ini, YouTube tidak bisa masuk ranking dalam bentuk apa pun |
-| Penyimpanan data Spotify | Tinjau Spotify Developer Terms IV.3.1.1 sebelum menjalankan `spotify_snapshot` atau `spotify_catalog_sync` | Mungkin perlu membatasi data Spotify yang disimpan |
+| Sinyal Spotify untuk ranking. Bobot 50/50 tetap berlaku, tetapi porsi Spotify tidak bisa dihitung | Pemilik proyek sudah memilih: ranking tetap BLOCKED dan Spotify tidak diganti otomatis. Sumber pengganti hanya bisa dipakai setelah Terms dari sumber resmi diperiksa, hak pakai dan simpan dikonfirmasi, metrik diverifikasi, dan kecocokannya dengan metodologi dianalisis | Fitur tetap kosong tetapi jujur |
+| Compliance YouTube | Pemilik proyek membaca langsung Developer Policies III.E.4 dan Developer Policies Guide, lalu mengajukan audit compliance bila YouTube tetap dipakai | Tanpa audit dan izin tertulis, YouTube tidak bisa masuk ranking. Bila penggabungan data tidak diizinkan, bobot 50/50 tidak bisa dipakai dan perubahan bobot butuh keputusan pemilik proyek |
+| Penyimpanan data Spotify | Job penyimpanan sudah diblokir (PR #17). Pemilik proyek meninjau Terms IV.3.1.1 untuk menentukan apakah ada data Spotify yang boleh disimpan | Tanpa keputusan ini, Spotify hanya bisa dibaca live |
 | Dataset penjualan | Cari lisensi data penjualan (Circle Chart atau sumber lain) | Tanpa ini, Sales Prediction tetap `UNAVAILABLE` |
 | Penyedia penjadwal | Penjadwal OS untuk `musicbrainz_sync` | Katalog diperbarui berkala |
 | Credential | Perbaiki `SPOTIFY_CLIENT_SECRET`. Isi `APPLE_MUSIC_*` di `.env`, dan jangan kirim nilainya lewat chat | Membuka verifikasi live Spotify (metadata) dan Apple Music (T4) |
