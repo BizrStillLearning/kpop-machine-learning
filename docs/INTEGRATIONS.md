@@ -80,7 +80,7 @@ cd backend
 
 **Aturan penyimpanan:**
 - Satu `ingestion_runs` per eksekusi (`source_name='apple_music'`), sehingga histori dapat ditelusuri.
-- Setiap storefront disimpan dalam transaksinya sendiri. Kegagalan satu storefront tidak menghentikan storefront lain (status run `partial`).
+- Setiap storefront disimpan dalam transaksinya sendiri. Kegagalan satu storefront tidak menghentikan storefront lain (status run `partial`). Job `apple_music_charts` melaporkan `failed` bila ada storefront yang gagal, tetapi data storefront yang berhasil tetap tersimpan. `APPLE_MUSIC_STOREFRONTS` yang kosong adalah error konfigurasi.
 - Idempoten per hari: baris `(platform, storefront, chart_type, chart, snapshot_date)` diganti seluruhnya bila dijalankan ulang di hari yang sama. Hari sebelumnya tetap tersimpan sebagai histori.
 - Chart tanpa album yang bisa disimpan dicatat sebagai kegagalan storefront. Snapshot yang sudah ada tidak dihapus.
 - Pemetaan ke album katalog **hanya** lewat UPC yang sama persis dengan `albums.barcode` (UPC-A dan EAN-13 dengan nol di depan dianggap sama). Bila ada lebih dari satu kandidat, album tidak ditautkan. Judul tidak pernah dipakai untuk mencocokkan, dan metadata album tidak pernah diubah dari data chart.

@@ -22,7 +22,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.errors import AppError, ExternalAPIError
+from app.core.errors import AppError, ConfigurationError, ExternalAPIError
 from app.db.enums import IngestionSource
 from app.db.models import Album, ChartEntry
 from app.ingestion import normalize as nz
@@ -73,7 +73,7 @@ def store_chart(
     fetched_at: datetime,
     chart: str = DEFAULT_CHART,
 ) -> tuple[int, int]:
-    """Replace one storefront's chart for `snapshot`. Returns (entries, linked albums)."""
+    """Replace one storefront's chart for `snapshot`. Returns (stored entries, linked albums)."""
     if not any(item.album.attributes for item in items):
         raise ExternalAPIError("apple_music: chart has no albums to store", source=PLATFORM)
     session.execute(
@@ -85,11 +85,12 @@ def store_chart(
             ChartEntry.snapshot_date == snapshot,
         )
     )
-    linked = 0
+    stored = linked = 0
     for item in items:
         attrs = item.album.attributes
         if attrs is None:  # no title/artist: not stored rather than invented
             continue
+        stored += 1
         upc = nz.normalize_barcode(attrs.upc)
         album = _album_by_upc(session, upc)
         if album is not None:
@@ -121,7 +122,7 @@ def store_chart(
             )
         )
     session.flush()
-    return len(items), linked
+    return stored, linked
 
 
 class AppleMusicChartIngestion:
@@ -143,10 +144,13 @@ class AppleMusicChartIngestion:
         self._now = now
 
     def run(self) -> AppleMusicChartResult:
+        if not self._storefronts:  # a run that fetches nothing must not report success
+            raise ConfigurationError("APPLE_MUSIC_STOREFRONTS is empty: no storefront to fetch")
         tracker = IngestionRunTracker(self._factory, IngestionSource.APPLE_MUSIC)
         run_id = tracker.start()
         now = self._now()
         result = AppleMusicChartResult(str(run_id), "", now.date().isoformat())
+        per_storefront: dict[str, dict[str, int]] = {}
         try:
             for storefront in self._storefronts:
                 try:
@@ -166,8 +170,19 @@ class AppleMusicChartIngestion:
                 result.entries += entries
                 result.linked_albums += linked
                 result.storefronts[storefront] = entries
+                per_storefront[storefront] = {"entries": entries, "linked": linked}
         except Exception as exc:
             tracker.finish(fatal_error=f"{type(exc).__name__}: {exc}")
             raise
         result.status = tracker.finish().value
+        logger.info(
+            "apple music charts finished",
+            extra={
+                "run_id": result.run_id,
+                "status": result.status,
+                "snapshot_date": result.snapshot_date,
+                "storefronts": per_storefront,
+                "failed_storefronts": result.failed_storefronts,
+            },
+        )
         return result
