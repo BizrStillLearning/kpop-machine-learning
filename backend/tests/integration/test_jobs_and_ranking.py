@@ -22,8 +22,16 @@ DECIDED = dict(
 
 
 def test_job_not_enabled_is_skipped(factory: sessionmaker[Session]) -> None:
-    out = run_job("spotify_snapshot", make_settings(), factory)
+    out = run_job("musicbrainz_sync", make_settings(), factory)
     assert out.status == JobStatus.SKIPPED
+
+
+@pytest.mark.parametrize("name", ["spotify_catalog_sync", "spotify_snapshot"])
+def test_spotify_storage_jobs_are_blocked_even_when_enabled(
+    factory: sessionmaker[Session], name: str
+) -> None:
+    out = run_job(name, make_settings(scheduler_enabled_jobs=name), factory)
+    assert out.status == JobStatus.BLOCKED and "IV.3.1.1" in out.detail["reason"]
 
 
 def test_unknown_job_fails(factory: sessionmaker[Session]) -> None:

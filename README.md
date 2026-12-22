@@ -159,7 +159,7 @@ Koneksi diatur oleh `DATABASE_URL` di `.env`. Repo **tidak** membawa seed data. 
 ```powershell
 .\.venv\Scripts\kpop ingest catalog                  # grup K-pop + member dari MusicBrainz (±12 menit)
 .\.venv\Scripts\kpop ingest albums                   # album/EP + artwork Cover Art Archive (±1 jam)
-.\.venv\Scripts\kpop ingest spotify-catalog          # tautan Spotify; butuh credential yang valid
+.\.venv\Scripts\kpop ingest spotify-catalog          # BLOCKED: tinjauan Spotify Developer Terms
 ```
 Semua perintah ingestion aman diulang dan tidak menghapus data. Verifikasi isi database:
 ```powershell

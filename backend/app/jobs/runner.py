@@ -204,6 +204,15 @@ def _monthly_ranking(ctx: JobContext) -> dict[str, Any]:
         }
 
 
+#: Spotify Developer Terms IV.3.1.1 forbid persistent copies/databases of Spotify Content. Jobs
+#: that store Spotify API data stay blocked until the owner has reviewed the terms.
+SPOTIFY_STORAGE_BLOCKED = (
+    "PENDING: storing Spotify API data needs the owner's review of Spotify Developer Terms "
+    "IV.3.1.1 (no persistent copies or databases of Spotify Content); see "
+    "docs/SPOTIFY_FEASIBILITY_REPORT.md"
+)
+
+
 class JobFailed(Exception):
     def __init__(self, detail: dict[str, Any]) -> None:
         super().__init__("job failed")
@@ -228,8 +237,14 @@ JOBS: dict[str, JobSpec] = {
             "spotify_catalog_sync",
             "Link catalog artists/albums to Spotify (by IDs and UPC only)",
             _spotify_catalog_sync,
+            blocked_reason=SPOTIFY_STORAGE_BLOCKED,
         ),
-        JobSpec("spotify_snapshot", "Daily Spotify snapshot for linked albums", _spotify_snapshot),
+        JobSpec(
+            "spotify_snapshot",
+            "Daily Spotify snapshot for linked albums",
+            _spotify_snapshot,
+            blocked_reason=SPOTIFY_STORAGE_BLOCKED,
+        ),
         JobSpec(
             "apple_music_charts",
             "Daily Apple Music album chart snapshot (storefronts from APPLE_MUSIC_STOREFRONTS)",

@@ -20,6 +20,8 @@ PENDING = [
     "decision after the YouTube API Services policy review.",
     "YouTube statistics snapshots (youtube_snapshot job): BLOCKED, no storage pipeline.",
     "Spotify popularity/followers: removed from the Web API (Feb 2026); stored as NULL.",
+    "Spotify storage (spotify_catalog_sync, spotify_snapshot): BLOCKED until the owner reviews "
+    "Spotify Developer Terms IV.3.1.1.",
     "Apple Music chart in the ranking: weight, normalization and storefront handling PENDING.",
     "Member legal names and positions: not available from the MusicBrainz relations used.",
 ]
@@ -59,6 +61,16 @@ def catalog_coverage(session: Session) -> CatalogCoverage:
     )
 
 
+def spotify_credential_status(settings: Settings, last_success: datetime | None) -> str:
+    """MISSING / INVALID / UNVERIFIED / CONFIGURED. Never calls Spotify: CONFIGURED needs a
+    successful Spotify ingestion run (an actual authentication), not just non-empty settings."""
+    if not settings.spotify_configured:
+        return "MISSING"
+    if settings.spotify_client_id == settings.spotify_client_secret.get_secret_value():
+        return "INVALID"  # Spotify answers 400 invalid_client for this configuration
+    return "CONFIGURED" if last_success else "UNVERIFIED"
+
+
 def integration_status(session: Session, settings: Settings) -> IntegrationStatusResponse:
     last = last_successful_ingestion(session)
     yt_key = bool(settings.youtube_api_key.get_secret_value())
@@ -73,10 +85,15 @@ def integration_status(session: Session, settings: Settings) -> IntegrationStatu
             last_successful_sync_at=last.get("musicbrainz"),
         ),
         spotify=IntegrationState(
-            status="CONFIGURED" if settings.spotify_configured else "NOT_CONFIGURED",
+            status=spotify_credential_status(settings, last.get("spotify")),
             configured=settings.spotify_configured,
             last_successful_sync_at=last.get("spotify"),
-            notes=["Popularity is a 0–100 indicator, not a stream count."],
+            notes=[
+                "Popularity and followers were removed from the Web API (Feb 2026); no Spotify "
+                "metric is available for comparison or ranking.",
+                "Jobs that store Spotify API data are BLOCKED pending review of Spotify Developer "
+                "Terms IV.3.1.1.",
+            ],
         ),
         youtube=IntegrationState(
             status=yt_status,
