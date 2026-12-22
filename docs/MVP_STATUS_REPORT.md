@@ -1,6 +1,6 @@
 # Laporan Status MVP
 
-Tanggal: 23 Desember 2026. Basis: `main` di `eac05fa` (setelah PR #17 dan #18).
+Tanggal: 23 Desember 2026. Basis: `main` di `02b54ef` (setelah PR #19), ditambah validasi pada hari yang sama.
 
 Laporan ini mencatat yang benar-benar berjalan, dibuktikan dengan test dan pemeriksaan pada kode aktual. Rincian per sumber data ada di:
 - [`INTEGRATION_STATUS_AUDIT.md`](INTEGRATION_STATUS_AUDIT.md);
@@ -64,6 +64,14 @@ Satu catatan: katalog tidak diperbarui otomatis karena belum ada penjadwal (§3.
 - Halaman `/compare`.
 - Perbandingan metadata katalog: judul, artis, tanggal dan tipe rilis, jumlah track, total durasi, cover, dan sumber.
 - Total durasi hanya ditampilkan bila semua lagu punya durasi dan tracklist cocok dengan jumlah track. Jumlah sebagian tidak pernah ditampilkan sebagai total (PR #18). Durasi MusicBrainz tersedia untuk 11.590 dari 11.951 lagu.
+- Di DB: 1.638 album punya total durasi. 68 album punya lagu tanpa durasi, jadi totalnya `null`. Tidak ada album yang tracklist-nya tidak cocok dengan `track_count`.
+- **Verifikasi browser (23 Des):** API lokal dan frontend (`next dev -p 3001`) dibuka dengan Chrome headless di `/compare?ids=...` untuk tiga album nyata:
+  - PATHFINDER: API 1.588.000 ms, tampil `26:28`.
+  - LUCID DREAM: 2 dari 8 lagu tanpa durasi, API `null`, tampil "Data Tidak Tersedia".
+  - 1 or 8: API 1.607.000 ms, tampil `26:47`.
+
+  Nilai tampilan diperiksa dari DOM dan screenshot. Halaman detail LUCID DREAM menampilkan 6 durasi dan mengosongkan 2 lagu tanpa durasi, sesuai DB.
+- Test durasi yang "gagal" di PR #18 bukan regresi. Itu langkah merah TDD: test dijalankan pada kode lama (perubahan `app/` di-stash) untuk membuktikan test mendeteksi field yang belum ada. Pada kode baru semua test lulus.
 - Data kosong ditampilkan sebagai "tidak tersedia", tidak pernah sebagai 0.
 
 **Belum ada:** metrik engagement. Kolom Spotify selalu `null`, karena `popularity` sudah tidak tersedia di Spotify Web API. YouTube masih dikunci compliance.
@@ -83,7 +91,7 @@ Tindakan yang dibutuhkan sama dengan §3.3, yaitu sumber metrik yang legal.
 | Penghambat | Penyebab | Dampak | Tindakan |
 | :--- | :--- | :--- | :--- |
 | Sinyal Spotify tidak ada | Spotify menghapus `popularity` dan `followers` (Feb 2026), dan tidak memulihkannya hingga changelog Des 2026 | Separuh bobot ranking tidak punya data. Ranking utama tidak mungkin terisi | **Pending Decision**, lihat §4 |
-| YouTube dikunci | Compliance belum disetujui (`YOUTUBE_COMPLIANCE_APPROVED=false`). Developer Policies Guide hanya mengizinkan *derived metrics* bagi developer yang sudah diaudit (sejak 1 Juni 2026), dan melarang menggabungkan data YouTube dengan data lain. Lihat `YOUTUBE_COMPLIANCE_AUDIT.md` | Separuh bobot lainnya tidak punya data. Pipeline snapshot dan pemetaan video ke album juga belum dibuat | Pemilik proyek mengajukan audit compliance YouTube dan mendapat izin tertulis untuk derived metrics dan penggabungan data |
+| YouTube tidak boleh digabung | Kebijakan resmi, dibaca langsung 23 Des: "Merge or combine YouTube API data with any other data" dilarang, dan metrik turunan yang diizinkan "must not incorporate any other external data sources". Kesimpulan: **AUDIT NOT VIABLE** untuk skor 50/50. Lihat `YOUTUBE_COMPLIANCE_AUDIT.md` | Ranking utama 50/50 tidak bisa diizinkan lewat audit, terlepas dari masalah Spotify | Keputusan pemilik proyek, lihat §4 |
 | Keputusan ranking | `RANKING_TIE_METHOD`, `RANKING_MIN_COHORT_SIZE`, `RANKING_SPOTIFY_SIGNAL` belum diisi | Job `monthly_ranking` menolak berjalan | Pemilik proyek mengisi ketiganya. Rekomendasi sebelumnya: `average` dan `20`. `RANKING_SPOTIFY_SIGNAL` bergantung pada §4 |
 
 **Sumber alternatif yang sudah diperiksa:**
@@ -119,8 +127,17 @@ Tindakan yang dibutuhkan sama dengan §3.3, yaitu sumber metrik yang legal.
 | Hanteo | Tidak punya API publik. Hanya formulir kemitraan |
 | Zenodo, data.go.kr | Tidak ditemukan dataset penjualan album K-pop dengan lisensi terbuka |
 | Kaggle | Halaman tidak dapat dibaca otomatis. NOT VERIFIED |
+| Chartmetric API | Punya endpoint chart Hanteo, tetapi dokumentasinya hanya menunjukkan peringkat dan "physical-record index", bukan jumlah unit terjual. Berbayar, akses lewat kontak sales. Halaman Terms tidak dapat dibaca (HTTP 404), jadi hak simpan dan pakai untuk ML NOT VERIFIED |
+| Publikasi akademik | Tidak ditemukan paper prediksi penjualan album K-pop yang merilis dataset. Studi terdekat (KoreaScience 2024) membahas faktor popularitas, bukan penjualan |
 
-Kesimpulan: belum ada dataset yang bisa dipakai. Status tetap **Blocked**. Metrik streaming tidak dipakai sebagai label penjualan, dan tidak ada data sintetis yang disajikan sebagai data asli.
+Kesimpulan: belum ada dataset yang bisa dipakai.
+
+**Kebutuhan minimum dataset:** label penjualan aktual per album (minggu pertama atau 30 hari), tanggal rilis, sumber yang konsisten (Circle dan Hanteo mengukur hal berbeda: distribusi versus penjualan ritel), dan izin tertulis untuk penyimpanan serta training ML.
+
+**Opsi kemitraan (semua butuh tindakan pemilik proyek):**
+1. Circle Chart lewat formulir "차트제휴신청", dengan permintaan izin ML secara eksplisit. Ketentuannya kini melarang TDM dan ML tanpa izin.
+2. Hanteo lewat formulir kemitraan. Tidak ada API publik.
+3. Chartmetric: minta Terms tertulis dan pastikan ada data unit, bukan hanya peringkat. Status tetap **Blocked**. Metrik streaming tidak dipakai sebagai label penjualan, dan tidak ada data sintetis yang disajikan sebagai data asli.
 
 ### 3.5 Penjadwal — Pending Decision
 
@@ -129,7 +146,21 @@ Job sudah ada (`kpop jobs run <job>`) dan dikunci dengan advisory lock supaya ti
 - isi `SCHEDULER_ENABLED_JOBS`;
 - zona waktu snapshot.
 
-**Recommendation:** jalankan `kpop jobs run musicbrainz_sync` lewat penjadwal OS di server yang sama dengan database. Ini satu-satunya job yang punya sumber data yang berfungsi saat ini.
+**Koreksi:** rekomendasi sebelumnya menyebut `musicbrainz_sync`. Job itu hanya memproses `config/watchlist.txt`, dan file tersebut tidak ada di lingkungan ini. Katalog yang ada berasal dari `catalog_sync` (sekitar 11–12 menit, 628 grup) dan `album_catalog_sync` (15–45 menit, 1.706 album), menurut `ingestion_runs`.
+
+**Infrastruktur aktual:** belum ada deployment. Database hanya ada di Docker lokal (`kpop-postgres`). Repo tidak punya `.github/`. Hosting di `DEPLOYMENT.md` masih `PENDING`.
+
+| Opsi | Penilaian untuk lingkungan saat ini |
+| :--- | :--- |
+| OS scheduler (Windows Task Scheduler atau cron) | Berfungsi sekarang, karena DB ada di mesin yang sama. Hanya jalan bila mesin menyala |
+| Scheduler bawaan platform deployment (PaaS cron atau GitHub Actions) | Belum bisa. Tidak ada platform yang dipilih, dan runner GitHub tidak bisa menjangkau DB lokal |
+| Scheduler internal aplikasi | Tidak direkomendasikan. Butuh dependency baru, dan proses API tidak selalu berjalan |
+
+**Recommendation:**
+- Selama proyek masih lokal: Windows Task Scheduler menjalankan `kpop jobs run catalog_sync` lalu `kpop jobs run album_catalog_sync` mingguan, dengan keduanya tercantum di `SCHEDULER_ENABLED_JOBS`.
+- Setelah hosting dipilih: pindah ke cron bawaan platform itu.
+
+Scheduler tidak diimplementasikan di repo, karena target deployment belum ditentukan. Pendaftaran task di Windows juga mengubah mesin pengguna, jadi butuh persetujuan.
 
 ### 3.6 Integrasi lain
 
@@ -147,10 +178,10 @@ Spotify Developer Terms IV.3.1.1 melarang menyimpan Spotify Content secara perma
 | Keputusan | Recommendation | Konsekuensi |
 | :--- | :--- | :--- |
 | Sinyal Spotify untuk ranking. Bobot 50/50 tetap berlaku, tetapi porsi Spotify tidak bisa dihitung | Pemilik proyek sudah memilih: ranking tetap BLOCKED dan Spotify tidak diganti otomatis. Sumber pengganti hanya bisa dipakai setelah Terms dari sumber resmi diperiksa, hak pakai dan simpan dikonfirmasi, metrik diverifikasi, dan kecocokannya dengan metodologi dianalisis | Fitur tetap kosong tetapi jujur |
-| Compliance YouTube | Pemilik proyek membaca langsung Developer Policies III.E.4 dan Developer Policies Guide, lalu mengajukan audit compliance bila YouTube tetap dipakai | Tanpa audit dan izin tertulis, YouTube tidak bisa masuk ranking. Bila penggabungan data tidak diizinkan, bobot 50/50 tidak bisa dipakai dan perubahan bobot butuh keputusan pemilik proyek |
+| Ranking dan YouTube | Kebijakan YouTube melarang penggabungan data, jadi audit tidak bisa mengizinkan skor 50/50. Pemilik proyek memilih: (a) tetap 50/50 dan ranking BLOCKED tanpa batas waktu; atau (b) mengubah metodologi menjadi ranking terpisah per sumber, lalu mengajukan audit YouTube setelah produk di-deploy | (a) Fitur tetap kosong tetapi jujur. (b) Mengubah keputusan `CONFIRMED`, jadi wajib persetujuan eksplisit |
 | Penyimpanan data Spotify | Job penyimpanan sudah diblokir (PR #17). Pemilik proyek meninjau Terms IV.3.1.1 untuk menentukan apakah ada data Spotify yang boleh disimpan | Tanpa keputusan ini, Spotify hanya bisa dibaca live |
 | Dataset penjualan | Cari lisensi data penjualan (Circle Chart atau sumber lain) | Tanpa ini, Sales Prediction tetap `UNAVAILABLE` |
-| Penyedia penjadwal | Penjadwal OS untuk `musicbrainz_sync` | Katalog diperbarui berkala |
+| Penyedia penjadwal | Windows Task Scheduler untuk `catalog_sync` dan `album_catalog_sync` selama proyek lokal. Cron platform setelah hosting dipilih | Katalog diperbarui berkala |
 | Credential | Perbaiki `SPOTIFY_CLIENT_SECRET`. Isi `APPLE_MUSIC_*` di `.env`, dan jangan kirim nilainya lewat chat | Membuka verifikasi live Spotify (metadata) dan Apple Music (T4) |
 
 ## 5. Klaim yang Tidak Dibuat

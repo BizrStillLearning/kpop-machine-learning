@@ -1,17 +1,21 @@
 # Audit Compliance YouTube Data API
 
-Tanggal: 23 Desember 2026. Basis: `main` di `eac05fa`. Audit ini hanya membaca dan tidak mengubah kode. Tidak ada request ke YouTube API.
+Tanggal: 23 Desember 2026. Basis: `main` di `02b54ef`. Audit ini hanya membaca dan tidak mengubah kode. Tidak ada request ke YouTube API. Audit belum diajukan dan integrasi tidak diaktifkan.
 
 ## 1. Kesimpulan
 
-**Penyimpanan data YouTube saat ini patuh, karena tidak ada data yang disimpan.** Statistik hanya dibaca live dan di-cache di memori paling lama 1 jam.
+**AUDIT NOT VIABLE** untuk ranking utama yang sudah dikonfirmasi: 50% YouTube dan 50% Spotify dalam satu skor gabungan.
 
-**Pemakaian YouTube untuk ranking belum dapat dibuktikan patuh, dan kemungkinan tidak diizinkan tanpa audit.** Menurut panduan kebijakan resmi:
-- *derived metrics* hanya boleh dibuat oleh developer yang sudah lolos audit, berlaku sejak 1 Juni 2026;
-- menggabungkan data YouTube dengan data sumber lain dilarang;
-- meranking channel dilarang.
+Alasannya: kebijakan resmi melarang menggabungkan data YouTube dengan data lain. Larangan ini juga berlaku untuk metrik yang diizinkan lewat amandemen *derived metrics*. Audit tidak membuka jalan untuk skor gabungan lintas platform.
 
-Ranking utama 50% Spotify / 50% YouTube memakai kedua hal tersebut. Karena itu ranking tetap **BLOCKED** dan `YOUTUBE_COMPLIANCE_APPROVED` tetap `false`.
+**NEEDS CLARIFICATION** untuk satu alternatif saja: ranking yang hanya memakai data YouTube dan tampil terpisah dengan label jelas. Amandemen *derived metrics* mengizinkan leaderboard dan penyimpanan statistik 36 bulan, tetapi:
+- hanya bagi developer yang diaudit dan disetujui;
+- hanya untuk "analytics use case", yang tidak didefinisikan;
+- contohnya ranking channel, bukan ranking video atau album.
+
+Alternatif ini mengubah metodologi 50/50, jadi butuh keputusan pemilik proyek sebelum dikejar.
+
+Status di kode tidak berubah. Ranking tetap BLOCKED, dan `YOUTUBE_COMPLIANCE_APPROVED` tetap `false`.
 
 ## 2. Implementasi Aktual
 
@@ -27,39 +31,79 @@ Ranking utama 50% Spotify / 50% YouTube memakai kedua hal tersebut. Karena itu r
 | Snapshot | Job `youtube_snapshot` selalu `BLOCKED`, dan pipeline penyimpanannya belum dibuat | `runner.py` |
 | Pemetaan video ke album | Belum ada. Tabel `album_videos` ada, tetapi tidak ada kode yang mengisinya | `grep AlbumVideo(` |
 | Pemakaian di ranking | `load_youtube_delta_views` hanya dipanggil bila compliance disetujui. Delta views per periode, bukan view kumulatif | `app/services/ranking.py` |
-| Pemakaian di Comparison | Blok `youtube_metrics` berisi `null` dan `UNAVAILABLE` selama compliance off | `app/services/catalog.py` `_youtube_block` |
+| API key di repo | Tidak ada. `git grep AIza` tidak menemukan apa pun. Kebijakan melarang menaruh credential di proyek open source | `git grep` |
 
 ## 3. Ketentuan Resmi
 
-Sumber: halaman resmi Google, dibaca 23 Desember 2026. Sebagian isi Developer Policies dibaca dari ringkasan otomatis, bukan teks lengkap. Bagian itu ditandai **NOT VERIFIED verbatim** dan perlu dibaca langsung oleh pemilik proyek.
+Semua halaman di bawah dibaca langsung pada 23 Desember 2026 (HTTP 200). Tidak ada halaman yang mencantumkan tanggal "last updated". Perubahan dicatat di halaman *Revision History*, yang tidak dibaca. Kutipan dipotong pendek; tanda "…" menandai potongan.
 
-| Ketentuan | Isi | Dampak |
-| :--- | :--- | :--- |
-| Penyimpanan API Data (Developer Policies III.E.4) | Data boleh disimpan paling lama 30 hari, lalu harus di-refresh atau dihapus. NOT VERIFIED verbatim | Desain retensi 30 hari di `retention.py` sudah sejalan. Pipeline penyimpanannya belum ada |
-| Derived metrics (Developer Policies Guide) | Membuat metrik turunan hanya diizinkan untuk developer yang sudah diaudit, sejak 1 Juni 2026 | Percentile YouTube dan skor gabungan termasuk metrik turunan. Butuh audit |
-| Penggabungan data (Developer Policies Guide) | Menggabungkan data YouTube dengan data lain dan meranking atau menilai channel dilarang | Ranking gabungan Spotify dan YouTube kemungkinan tidak diizinkan dalam bentuk apa pun tanpa izin tertulis |
-| Audit kuota (Quota and Compliance Audits) | Audit wajib sebelum kuota di atas 10.000 unit per hari | Pemakaian saat ini di bawah batas itu. Audit tetap dibutuhkan untuk derived metrics |
-| API Services Terms §6 | YouTube berhak memantau dan mengaudit pemakaian | Implementasi harus bisa menunjukkan retensi dan penghapusan |
+### 3.1 Penggabungan data lintas platform
+
+| Sumber | Kutipan |
+| :--- | :--- |
+| Developer Policies Guide, daftar "Don't use YouTube's API to" | "Merge or combine YouTube API data with any other data." |
+| Developer Policies Guide, bagian metrik yang diizinkan | "These metrics must not incorporate any other external data sources." |
+| Derived metrics policy | "You must distinguish these metrics from metrics sourced from API Data." |
+
+Ranking 50/50 menghitung satu skor dari data YouTube dan Spotify. Ini penggabungan data yang dilarang. Amandemen *derived metrics* tidak memberi pengecualian untuk data eksternal.
+
+### 3.2 Ranking dan metrik turunan
+
+| Sumber | Kutipan |
+| :--- | :--- |
+| Developer Policies III.E.4.h | API client tidak boleh "access or use API Data to create new or derived data or metrics" |
+| Developer Policies Guide, dilarang | "Gamify channel performance by ranking or tracking views between different channels" |
+| Developer Policies Guide, diizinkan tanpa amandemen | "Top viewed videos/channels sorted by views, likes/dislikes, subscribers"; "Average daily views in a month" |
+| Developer Policies Guide, syarat amandemen | "These policies are only applicable to audited developers with analytics use cases that have explicitly applied for permission" (berlaku "starting June 01, 2026") |
+| Derived metrics policy, bagian 5 | "You may rank channel performance or track views between different channels" … contoh: leaderboard "Top YouTuber by View Growth" |
+| Derived metrics policy | "Your API Service must reflect an analytics use case on YouTube." |
+
+Tanpa amandemen, yang diizinkan hanya pengurutan memakai angka asli dari API. Percentile rank dan delta views adalah metrik turunan, jadi butuh amandemen.
+
+### 3.3 Penyimpanan snapshot
+
+| Sumber | Kutipan |
+| :--- | :--- |
+| Developer Policies III.E.4.b | API client "must not store statistics retrieved as Non-Authorized Data for more than 30 days." |
+| Developer Policies III.E.4.d | "after 30 calendar days, the API Client must either delete or refresh the stored data." |
+| Derived metrics policy, Data Storage | Dengan amandemen: boleh "store metrics (e.g., views, likes, subs count, comment counts) from statistical endpoints for up to 36 calendar months." |
+
+Statistik publik yang diambil dengan API key termasuk Non-Authorized Data. Tanpa amandemen, snapshot bulanan untuk delta views hanya bisa disimpan maksimal 30 hari. Ini cukup untuk menghitung delta antara dua snapshot dalam satu bulan, tetapi tidak cukup untuk riwayat.
+
+### 3.4 Audit dan izin
+
+| Sumber | Kutipan |
+| :--- | :--- |
+| Quota and Compliance Audits | Kuota di atas default "you must first complete an audit"; default "10,000 units per day" |
+| Developer Policies III.D.3 | Kuota tambahan lewat "API Compliance Audit where you must specify the use case" |
+| Developer Policies Guide | Bila ragu: "please apply for an API Compliance Audit" |
+
+Tidak ada batas minimum pemakaian untuk mengajukan audit. Halaman-halaman ini tidak mencantumkan kriteria audit. Kewajiban terkait yang ditemukan:
+- kebijakan privasi yang dipublikasikan (ToS §7);
+- tautan ke YouTube Terms of Service (III.A.1);
+- atribusi bahwa YouTube adalah sumber konten (III.F.2.a);
+- akses ke versi produk yang sedang berjalan bila diminta (III.H.3).
+
+Proyek ini belum di-deploy, jadi belum ada produk yang bisa diaudit.
 
 ## 4. Status
 
 | Pemakaian | Status |
 | :--- | :--- |
+| Ranking utama 50/50 YouTube dan Spotify | **AUDIT NOT VIABLE**. Penggabungan data dilarang |
+| Ranking terpisah yang hanya memakai YouTube | **NEEDS CLARIFICATION**. Butuh audit dan amandemen, serta keputusan pemilik proyek untuk mengubah metodologi |
+| Snapshot statistik paling lama 30 hari | Diizinkan tanpa amandemen. Pipeline belum dibuat. Retensi sudah dirancang |
 | Tampilan live video channel, tanpa penyimpanan dan tanpa skor | Siap secara teknis. Diaktifkan hanya dengan keputusan tertulis pemilik proyek |
-| Penyimpanan snapshot statistik | **Blocked**: belum ada pipeline. Retensinya sudah dirancang |
-| Ranking dan percentile YouTube | **Blocked**: butuh audit compliance YouTube dan izin untuk *derived metrics* dan penggabungan data |
 
-## 5. Tindakan yang Dibutuhkan
+## 5. Keputusan yang Dibutuhkan
 
-1. **Pemilik proyek** membaca langsung Developer Policies III.E.4 dan Developer Policies Guide (bagian *derived metrics*).
-2. **Pemilik proyek** mengajukan audit compliance YouTube API Services bila tetap ingin memakai YouTube untuk ranking. Prosesnya ada di halaman *Quota and Compliance Audits*.
-3. Setelah ada hasil audit tertulis, tentukan apakah ranking gabungan diizinkan. Bila tidak diizinkan, bobot 50/50 tidak dapat dipakai, dan perubahan bobot butuh keputusan pemilik proyek.
-
-Kode tidak diubah. `YOUTUBE_COMPLIANCE_APPROVED` tetap `false`.
+1. **Apakah ranking utama tetap 50/50?** Bila ya, ranking tetap BLOCKED tanpa batas waktu, karena audit tidak dapat mengizinkan penggabungan data.
+2. **Apakah ranking YouTube terpisah layak dikejar?** Bila ya, prasyarat audit adalah produk yang sudah di-deploy, kebijakan privasi, dan atribusi YouTube. Pengajuan audit adalah tindakan eksternal dan butuh persetujuan pemilik proyek.
 
 ## 6. Sumber
 
 - [YouTube API Services Developer Policies](https://developers.google.com/youtube/terms/developer-policies)
 - [Developer Policies Guide](https://developers.google.com/youtube/terms/developer-policies-guide)
+- [Additional policies for derived metrics and data storage](https://developers.google.com/youtube/terms/derived-metrics-policy)
 - [YouTube API Services Terms of Service](https://developers.google.com/youtube/terms/api-services-terms-of-service)
 - [Quota and Compliance Audits](https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits)

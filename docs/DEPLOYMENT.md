@@ -74,7 +74,7 @@ alembic upgrade head            # saat rilis
 kpop jobs run catalog_sync            # mis. mingguan: grup K-pop + member (MusicBrainz, ±12 menit)
 kpop jobs run album_catalog_sync      # setelah catalog_sync: album + artwork (±1 jam)
 kpop jobs run spotify_catalog_sync    # BLOCKED: tinjauan Spotify Developer Terms IV.3.1.1
-kpop jobs run musicbrainz_sync  # mis. harian
+kpop jobs run musicbrainz_sync  # hanya artis di config/watchlist.txt; tanpa file itu tidak memproses apa pun
 kpop jobs run spotify_snapshot  # BLOCKED: tinjauan Spotify Developer Terms IV.3.1.1
 kpop jobs run apple_music_charts      # harian: chart album Apple Music KR/ID (butuh APPLE_MUSIC_*)
 kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
