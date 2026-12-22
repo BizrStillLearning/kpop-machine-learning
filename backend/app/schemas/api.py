@@ -148,6 +148,11 @@ class AlbumComparisonItem(BaseModel):
     release_type: str | None
     release_date: date | None
     track_count: int | None
+    total_duration_ms: int | None = Field(
+        default=None,
+        description="Sum of track durations (MusicBrainz). Null unless every track of the album "
+        "has a known duration; never a partial sum.",
+    )
     cover_image_url: str | None
     source_ids: SourceIds
     metadata_last_updated_at: datetime

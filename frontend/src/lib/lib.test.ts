@@ -4,7 +4,7 @@ import { ids, jsonResponse, mockFetch } from "@/test/fixtures";
 
 import { api, ApiError } from "./api";
 import { addId, canCompare, MAX_COMPARE, parseIdsParam, removeId } from "./compare-selection";
-import { formatDate, formatNumber, formatScore } from "./format";
+import { formatDate, formatDuration, formatNumber, formatScore } from "./format";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,6 +49,12 @@ describe("format", () => {
     expect(formatScore(undefined)).toBeNull();
     expect(formatDate(null)).toBeNull();
     expect(formatDate("2025-06-01")).toContain("2025");
+  });
+
+  it("formats durations and keeps unknown durations missing", () => {
+    expect(formatDuration(null)).toBeNull();
+    expect(formatDuration(195_400)).toBe("3:15");
+    expect(formatDuration(3_725_000)).toBe("1:02:05");
   });
 });
 

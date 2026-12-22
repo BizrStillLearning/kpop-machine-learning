@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import get_session, settings_dep
 from app.core.config import Settings
-from app.db.models import Album, MonthlyRanking, RankingRun
+from app.db.models import Album, MonthlyRanking, RankingRun, Song
 from app.main import create_app
 from tests.conftest import make_settings
 from tests.helpers import make_album, make_artist, make_run, make_spotify_metric, make_video
@@ -249,6 +249,23 @@ def test_compare_missing_metrics_are_null_not_zero(
     )
     assert b2["spotify_metrics"]["last_updated_at"] is None and b2["track_count"] is None
     assert b2["release_date"] is None
+
+
+def test_compare_total_duration_only_for_a_complete_tracklist(
+    client: TestClient, session: Session
+) -> None:
+    artist = make_artist(session, "Duration Test Group")
+    full = make_album(session, artist, "Full", track_count=2)
+    gap = make_album(session, artist, "One Unknown", track_count=2)
+    short = make_album(session, artist, "Tracklist Incomplete", track_count=3)
+    for album, durations in ((full, [180_000, 200_500]), (gap, [180_000, None]),
+                             (short, [100_000, 100_000])):  # fmt: skip
+        for n, ms in enumerate(durations, 1):
+            session.add(Song(album_id=album.id, title=f"T{n}", track_number=n, duration_ms=ms))
+    session.commit()
+    ids = [str(a.id) for a in (full, gap, short)]
+    albums = client.post("/api/v1/albums/compare", json={"album_ids": ids}).json()["albums"]
+    assert [a["total_duration_ms"] for a in albums] == [380_500, None, None]  # never partial
 
 
 @pytest.mark.parametrize(

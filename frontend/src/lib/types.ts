@@ -70,6 +70,8 @@ export interface AlbumComparisonItem {
   release_type: string | null;
   release_date: string | null;
   track_count: number | null;
+  /** Sum of MusicBrainz track durations; null unless every track has a known duration. */
+  total_duration_ms?: number | null;
   cover_image_url: string | null;
   source_ids: {
     musicbrainz_release_group_id: string | null;
