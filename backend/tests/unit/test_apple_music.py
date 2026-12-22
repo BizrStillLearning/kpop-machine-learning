@@ -18,10 +18,12 @@ from app.integrations.apple_music import (
     TOKEN_RENEW_MARGIN_SECONDS,
     AppleMusicClient,
     AppleMusicTokenProvider,
+    ChartAlbum,
 )
 from app.integrations.spotify import SpotifyTokenManager
+from app.schemas.external.apple_music import AMAlbum
 from tests.conftest import make_settings
-from tests.helpers import Recorder, no_sleep
+from tests.helpers import Recorder, chart_report, no_sleep
 
 TEAM, KID = "TEAMID1234", "KEYID12345"
 
@@ -254,3 +256,20 @@ def test_spotify_secret_equal_to_client_id_is_rejected_before_any_request() -> N
     same = make_settings(spotify_client_id="a" * 32, spotify_client_secret="a" * 32)
     with pytest.raises(ConfigurationError, match="equals SPOTIFY_CLIENT_ID"):
         SpotifyTokenManager(same, httpx.Client(transport=httpx.MockTransport(lambda r: None)))  # type: ignore[arg-type,return-value]
+
+
+# -- live chart report (used by tests/live) ------------------------------------------------------
+def test_chart_report_counts_pages_entries_duplicates_and_upc_share() -> None:
+    raw = [album(1, upc="880000000001"), album(2), album(1, upc="880000000001"), album(3)]
+    items = [ChartAlbum(n, "most-played", "Top Albums", AMAlbum.model_validate(a)) for n, a in
+             enumerate(raw, 1)]  # fmt: skip
+    report = chart_report("kr", 2, items)
+    assert report == {
+        "storefront": "kr",
+        "pages": 2,
+        "entries": 4,
+        "duplicate_ids": 1,
+        "upc_pct": 50.0,
+    }
+    assert set(report) == {"storefront", "pages", "entries", "duplicate_ids", "upc_pct"}
+    assert chart_report("id", 1, [])["upc_pct"] is None  # no entries: share unknown, not 0

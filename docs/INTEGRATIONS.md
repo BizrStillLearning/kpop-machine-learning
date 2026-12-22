@@ -75,7 +75,7 @@ cd backend
 .\.venv\Scripts\kpop ingest apple-music-charts               # storefront dari APPLE_MUSIC_STOREFRONTS
 .\.venv\Scripts\kpop ingest apple-music-charts --storefront kr
 .\.venv\Scripts\kpop jobs run apple_music_charts             # butuh 'apple_music_charts' di SCHEDULER_ENABLED_JOBS
-.\.venv\Scripts\pytest tests/live -m live                     # live test KR & ID (skip bila belum dikonfigurasi)
+.\.venv\Scripts\pytest tests/live -m live -k apple_music -s   # chart KR & ID penuh, tanpa DB; cetak halaman, entri, ID ganda, % UPC (skip bila belum dikonfigurasi)
 ```
 
 **Aturan penyimpanan:**

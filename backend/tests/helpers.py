@@ -110,3 +110,16 @@ def make_video(
     session.add(video)
     session.flush()
     return video
+
+
+def chart_report(storefront: str, pages: int, items: list[Any]) -> dict[str, Any]:
+    """Counts-only summary of a fetched Apple Music chart (live test output, no credentials)."""
+    ids = [i.album.id for i in items]
+    with_upc = sum(1 for i in items if i.album.attributes and i.album.attributes.upc)
+    return {
+        "storefront": storefront,
+        "pages": pages,
+        "entries": len(items),
+        "duplicate_ids": len(ids) - len(set(ids)),
+        "upc_pct": round(100 * with_upc / len(items), 1) if items else None,
+    }

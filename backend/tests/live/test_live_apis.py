@@ -1,17 +1,22 @@
 """Real Spotify / YouTube / Apple Music API smoke tests. Skipped unless credentials are set in `.env`.
 
-Run: `pytest tests/live -m live`. They send a handful of real requests (YouTube: 2 quota units)
-and never print credential values. Nothing is written to any database.
+Run: `pytest tests/live -m live -s`. They send a handful of real requests (YouTube: 2 quota units;
+Apple Music: every page of the KR and ID album charts) and never print credential values. Nothing
+is written to any database. The Apple Music test prints a counts-only report per storefront.
 """
 
 from __future__ import annotations
 
+import json
+
+import httpx
 import pytest
 
 from app.core.config import Settings
 from app.integrations.apple_music import AppleMusicClient
 from app.integrations.spotify import SpotifyClient
 from app.integrations.youtube import QuotaBudget, YouTubeClient
+from tests.helpers import chart_report
 
 pytestmark = pytest.mark.live
 
@@ -51,13 +56,33 @@ def test_youtube_live_channel_lookup() -> None:
 
 @pytest.mark.skipif(not settings.apple_music_configured, reason="APPLE_MUSIC_* not set")
 @pytest.mark.parametrize("storefront", ["kr", "id"])
-def test_apple_music_live_album_chart(storefront: str) -> None:
-    client = AppleMusicClient(settings)
+def test_apple_music_live_full_album_chart(storefront: str) -> None:
+    """Whole chart with the app's limit/max_pages (an incomplete chart raises). No DB writes."""
+    pages = {"n": 0}
+
+    def count_page(response: httpx.Response) -> None:
+        if response.is_success:  # retried attempts are not pages
+            pages["n"] += 1
+
+    http = httpx.Client(
+        timeout=settings.http_timeout_seconds, event_hooks={"response": [count_page]}
+    )
+    client = AppleMusicClient(settings, http_client=http)
     try:
-        items = client.album_chart(storefront, limit=10, max_pages=1)
+        items = client.album_chart(
+            storefront,
+            limit=settings.apple_music_chart_limit,
+            max_pages=settings.apple_music_max_pages,
+        )
     finally:
         client.close()
-    assert items and items[0].position == 1
+    report = chart_report(storefront, pages["n"], items)
+    line = json.dumps(report)
+    for private in (settings.apple_music_private_key_path, "Bearer", "PRIVATE KEY"):
+        assert private not in line
+    print(f"apple_music chart report: {line}")  # shown with `pytest -s`
+
+    assert items and [i.position for i in items] == list(range(1, len(items) + 1))
     first = items[0].album
     assert first.type == "albums" and first.attributes is not None
     assert first.attributes.name and first.attributes.artist_name
