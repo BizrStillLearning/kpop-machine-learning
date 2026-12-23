@@ -9,7 +9,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.models import MonthlyRanking, RankingRun
-from app.jobs.runner import JobStatus, _lock_key, read_watchlist, run_job
+from app.jobs.runner import CATALOG_LOCK, JobStatus, _lock_key, read_watchlist, run_job
 from app.services.ranking import calculate_and_store, load_spotify_signals
 from tests.conftest import make_settings
 from tests.helpers import make_album, make_artist, make_run, make_spotify_metric
@@ -72,9 +72,9 @@ def test_overlapping_run_is_skipped(factory: sessionmaker[Session]) -> None:
         scheduler_enabled_jobs="musicbrainz_sync", watchlist_path="does-not-exist.txt"
     )
     with factory() as holder:
-        holder.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _lock_key("musicbrainz_sync")})
+        holder.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _lock_key(CATALOG_LOCK)})
         out = run_job("musicbrainz_sync", s, factory)
-        holder.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _lock_key("musicbrainz_sync")})
+        holder.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _lock_key(CATALOG_LOCK)})
     assert out.status == JobStatus.SKIPPED and out.detail["reason"] == "already running"
     # lock released: runs now (empty watchlist => no-op success)
     assert run_job("musicbrainz_sync", s, factory).status == JobStatus.SUCCEEDED

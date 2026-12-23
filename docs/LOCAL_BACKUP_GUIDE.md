@@ -117,7 +117,7 @@ Get-ChildItem (Join-Path $env:USERPROFILE "kpop-backups") -Filter "kpop_*.dump" 
 
 Sinkronisasi katalog menjadikan MusicBrainz sebagai sumber kebenaran:
 - Membership grup dan relasi label setiap grup dihapus, lalu ditulis ulang dari data terbaru (`backend/app/ingestion/catalog_pipeline.py`).
-- Lagu yang tidak lagi ada di tracklist MusicBrainz dihapus (`backend/app/ingestion/resolution.py`).
+- Lagu yang tidak lagi ada di tracklist MusicBrainz dihapus (`backend/app/ingestion/resolution.py`). Penghapusan hanya terjadi bila tracklist sumber lengkap, yaitu setiap medium memuat track sebanyak `track-count`-nya. Bila tracklist tidak dikirim, tidak lengkap, atau kosong padahal album sudah punya lagu, lagu dan `track_count` tidak diubah, dan log mencatat peringatan `tracklist not applied` beserta alasannya. Setiap penghapusan lagu dicatat di log sebagai `songs removed`.
 
 Perubahan oleh editor MusicBrainz, termasuk kesalahan, langsung tercermin di DB lokal. Backup adalah satu-satunya cara mengembalikan data sebelumnya.
 

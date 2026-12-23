@@ -79,7 +79,28 @@ kpop jobs run spotify_snapshot  # BLOCKED: tinjauan Spotify Developer Terms IV.3
 kpop jobs run apple_music_charts      # harian: chart album Apple Music KR/ID (butuh APPLE_MUSIC_*)
 kpop jobs run monthly_ranking   # BLOCKED sampai keputusan PENDING diisi
 ```
-Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `album_catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*. Exit code `1` hanya untuk status `failed`.
+Job yang sama dapat dipicu lewat `POST /api/v1/sync/jobs/{name}` (hanya `catalog_sync`, `album_catalog_sync`, `spotify_catalog_sync`, `musicbrainz_sync`, `spotify_snapshot`; butuh `Authorization: Bearer $SYNC_API_TOKEN`). Job yang tidak tercantum di `SCHEDULER_ENABLED_JOBS` berstatus `skipped`; job YouTube `blocked`. Eksekusi tumpang-tindih dicegah dengan *PostgreSQL advisory lock*.
+
+**Lock katalog bersama.** Semua yang menulis katalog MusicBrainz memakai satu lock yang sama, `catalog`: job `catalog_sync`, `album_catalog_sync`, `musicbrainz_sync`, dan `spotify_catalog_sync`, serta perintah manual `kpop ingest catalog`, `kpop ingest albums`, dan `kpop ingest musicbrainz`. Bila lock sedang dipegang, run berikutnya tidak menunggu. Run itu langsung berstatus `skipped` dengan `"reason": "already running"` dan `"lock": "catalog"`, dan tidak mengubah data. Lock dilepas saat run selesai, gagal, atau dihentikan dengan `Ctrl+C`. Bila proses dimatikan paksa, PostgreSQL melepasnya saat koneksi putus.
+
+**Status dan exit code.** Perintah CLI menulis log ke stderr dan hasil JSON ke stdout. Field `status` di JSON dan exit code selalu sejalan:
+
+| Status | Arti | Exit code |
+| :--- | :--- | :--- |
+| `succeeded` | Semua record diproses | `0` |
+| `failed` | Tidak ada yang tersimpan, atau job berhenti karena error | `1` |
+| `partial` | Sebagian record gagal. Yang berhasil tetap tersimpan, dan rinciannya ada di `ingestion_runs` | `3` |
+| `skipped` | Tidak dijalankan: job tidak tercantum di `SCHEDULER_ENABLED_JOBS`, atau lock sedang dipegang | `4` |
+| `blocked` | Tidak dijalankan: diblokir compliance atau keputusan yang masih PENDING | `5` |
+
+Exit code `2` tetap berarti argumen perintah salah. Job `apple_music_charts` sengaja melaporkan storefront yang gagal sebagai `failed`, termasuk bila run-nya `partial`. Status di `ingestion_runs` tidak berubah. Contoh membaca hasil dari PowerShell:
+
+```powershell
+$out = & .\.venv\Scripts\kpop.exe jobs run catalog_sync 2>> sync.log
+$code = $LASTEXITCODE
+$result = ($out -join "`n") | ConvertFrom-Json
+"status=$($result.status) exit=$code"
+```
 
 **Menjalankan ranking secara manual.** Tidak ada *worker* atau *cron* permanen di repo ini. Job hanya berjalan bila dipanggil, dan hanya bila namanya tercantum di `SCHEDULER_ENABLED_JOBS`.
 

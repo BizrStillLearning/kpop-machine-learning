@@ -95,6 +95,7 @@ def normalize_album(group: MBReleaseGroup, release: MBRelease) -> NormalizedAlbu
                 )
             )
     track_count = release.track_count if release.media else None
+    issue = _tracklist_issue(release)
     return NormalizedAlbum(
         musicbrainz_release_group_id=rg_id,
         musicbrainz_release_id=rel_id,
@@ -104,9 +105,27 @@ def normalize_album(group: MBReleaseGroup, release: MBRelease) -> NormalizedAlbu
         release_date=nz.parse_full_date(group.first_release_date),
         track_count=track_count,
         spotify_album_id=_spotify_from_relations(release.relations, "album"),
-        tracks=tuple(tracks),
+        tracks=None if issue else tuple(tracks),
         barcode=nz.normalize_barcode(release.barcode),
+        tracklist_issue=issue,
     )
+
+
+def _tracklist_issue(release: MBRelease) -> str | None:
+    """Why the release's tracklist cannot be trusted as complete, or None when it can.
+
+    Complete = media are present and every medium lists as many tracks as its `track-count`.
+    A release whose media all declare 0 tracks is a complete, empty tracklist.
+    """
+    if not release.media:
+        return "release has no media (tracklist not returned)"
+    for medium in release.media:
+        if len(medium.tracks) != medium.track_count:
+            return (
+                f"medium {medium.position} lists {len(medium.tracks)} of "
+                f"{medium.track_count} tracks (tracklist incomplete)"
+            )
+    return None
 
 
 class MusicBrainzIngestion:
