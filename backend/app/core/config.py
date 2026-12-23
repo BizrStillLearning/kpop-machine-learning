@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     app_env: Literal["local", "test", "production"] = "local"
     log_level: str = "INFO"
     log_format: Literal["text", "json"] = "text"
-    allowed_origins: str = "http://localhost:3000"
+    allowed_origins: str = "http://localhost:3001"
 
     database_url: str = "postgresql+psycopg://kpop:kpop_local_password@localhost:5433/kpop"
 

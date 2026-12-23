@@ -130,8 +130,8 @@ Belum ada deployment *production*. Langkah menjalankan lokal (Windows 11), dafta
 | Migrasi | `alembic upgrade head` (head `0005`, aditif) | Jalankan saat rilis sebelum backend baru dinyalakan |
 | Data awal | `kpop ingest catalog` lalu `kpop ingest albums` (MusicBrainz + Cover Art Archive); tidak ada seed bawaan | Job `catalog_sync` lalu `album_catalog_sync` terjadwal |
 | Secret | `.env` di root repo (gitignored) | *Secret manager* provider; jangan di image/repo |
-| Frontend | `npm run dev` di http://localhost:3000 (port tetap; gagal bila port dipakai program lain) | `npm run build` lalu `npm run start` di balik HTTPS |
-| Frontend → backend | `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`) + `ALLOWED_ORIGINS` (default `http://localhost:3000`) harus cocok | Sama, dengan domain HTTPS |
+| Frontend | `npm run dev` di http://localhost:3001 (port tetap; gagal bila port dipakai program lain) | `npm run build` lalu `npm run start` di balik HTTPS |
+| Frontend → backend | `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`) + `ALLOWED_ORIGINS` (default `http://localhost:3001`) harus cocok | Sama, dengan domain HTTPS |
 
 **Error integrasi yang perlu dipantau:**
 - Spotify `400 invalid_client`: credential salah atau sudah di-*rotate*; perbarui secret lalu restart.
