@@ -160,4 +160,4 @@ Urutannya kebalikan dari saat menyalakan:
 | `'.\.venv\Scripts\...' is not recognized` | Perintah dijalankan dari folder yang salah, atau venv belum dibuat | Masuk ke folder `backend` dulu. Bila venv belum ada, lihat §2 |
 | Spotify, YouTube, Apple Music, Top Albums, atau Prediksi tampil tidak tersedia | Perilaku yang benar: credential, compliance, atau dataset belum tersedia | Tidak perlu tindakan. Statusnya dijelaskan di [MVP_STATUS_REPORT.md](MVP_STATUS_REPORT.md) |
 
-Panduan ini tidak mencakup sinkronisasi katalog, backup, maupun scheduler. Rencananya ada di [LOCAL_MVP_COMPLETION_ROADMAP.md](LOCAL_MVP_COMPLETION_ROADMAP.md).
+Backup database dijelaskan di [LOCAL_BACKUP_GUIDE.md](LOCAL_BACKUP_GUIDE.md). Panduan ini tidak mencakup sinkronisasi katalog maupun scheduler. Rencananya ada di [LOCAL_MVP_COMPLETION_ROADMAP.md](LOCAL_MVP_COMPLETION_ROADMAP.md).

@@ -161,7 +161,7 @@ Koneksi diatur oleh `DATABASE_URL` di `.env`. Repo **tidak** membawa seed data. 
 .\.venv\Scripts\kpop ingest albums                   # album/EP + artwork Cover Art Archive (±1 jam)
 .\.venv\Scripts\kpop ingest spotify-catalog          # BLOCKED: tinjauan Spotify Developer Terms
 ```
-Semua perintah ingestion aman diulang dan tidak menghapus data. Verifikasi isi database:
+Perintah ingestion aman diulang dan tidak membuat duplikat. Namun sinkronisasi katalog mengikuti MusicBrainz: membership, relasi label, dan lagu yang tidak lagi ditemukan di MusicBrainz **dihapus** dari database lokal. Buat backup sebelum menjalankannya, sesuai [docs/LOCAL_BACKUP_GUIDE.md](docs/LOCAL_BACKUP_GUIDE.md). Verifikasi isi database:
 ```powershell
 docker exec kpop-postgres psql -U kpop -d kpop -c "select count(*) from artists where catalog_synced_at is not null; select count(*) from albums;"
 ```
