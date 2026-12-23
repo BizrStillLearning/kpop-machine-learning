@@ -40,7 +40,7 @@ Tidak butuh credential, sumber data baru, atau izin eksternal. Urutan berdasarka
 | # | Pekerjaan | Manfaat | Status |
 | :--- | :--- | :--- | :--- |
 | L1 | Port dev frontend: ubah script `dev` dari `-p 3000` ke `-p 3001` dan perbarui README. `ALLOWED_ORIGINS` sudah siap | `npm run dev` bisa langsung dipakai di laptop ini | **Completed**. Default `ALLOWED_ORIGINS` backend ikut menjadi `http://localhost:3001` |
-| L2 | Panduan start lokal: urutan Docker Desktop, `docker start kpop-postgres`, backend `:8000`, frontend `:3001`. Termasuk nama volume aktual | Mengurangi kegagalan start, karena container tidak auto-restart | Belum dimulai |
+| L2 | Panduan start lokal: urutan Docker Desktop, `docker start kpop-postgres`, backend `:8000`, frontend `:3001`. Termasuk nama volume aktual | Mengurangi kegagalan start, karena container tidak auto-restart | **Completed**: [`LOCAL_RUN_GUIDE.md`](LOCAL_RUN_GUIDE.md) |
 | L3 | Backup sebelum sync: perintah `pg_dump` ke file di luar repo, didokumentasikan sebagai langkah wajib sebelum `catalog_sync` dan `album_catalog_sync` | Sync bersifat mirror dan dapat menghapus baris (§4) | Belum dimulai |
 | L4 | Album Comparison: baris "Spotify popularity" dan "Followers artis" serta kartu grafiknya selalu kosong sejak Spotify menghapus kedua field (Feb 2026). Disclaimer dari backend berbahasa Inggris di UI berbahasa Indonesia | Tampilan lebih jujur dan konsisten | **Pending Decision**: menyembunyikan metrik Spotify menyentuh spesifikasi produk |
 

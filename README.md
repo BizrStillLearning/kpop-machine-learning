@@ -167,6 +167,8 @@ docker exec kpop-postgres psql -U kpop -d kpop -c "select count(*) from artists 
 ```
 
 ### Running the Application
+Panduan harian dari laptop mati, termasuk cara memeriksa dan menghentikan setiap layanan, ada di [docs/LOCAL_RUN_GUIDE.md](docs/LOCAL_RUN_GUIDE.md).
+
 Jalankan setiap layanan di terminal PowerShell terpisah, dengan urutan berikut.
 
 1. **PostgreSQL:** buka Docker Desktop, tunggu sampai berstatus *running*, lalu jalankan `docker compose -f infra/docker-compose.yml up -d` dari root repo.
