@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 from app.core.config import get_settings
@@ -13,9 +15,32 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.db.session import check_database, get_engine, make_session_factory, session_scope
 
+logger = logging.getLogger(__name__)
+
 
 def _print(data: Any) -> None:
     print(json.dumps(data, indent=2, default=str, ensure_ascii=False))
+
+
+def _exit_code(status: str) -> int:
+    """Exit code for a job or ingestion status (`succeeded`, `partial`, `failed`, ...)."""
+    from app.jobs.runner import EXIT_CODES, JobStatus
+
+    return EXIT_CODES[JobStatus(status)]
+
+
+def _run_catalog_writer(run: Callable[[], Any]) -> int:
+    """Run a catalog ingestion under the shared catalog lock (the same one the jobs take)."""
+    from app.jobs.runner import CATALOG_LOCK, advisory_lock
+
+    with advisory_lock(make_session_factory(), CATALOG_LOCK) as acquired:
+        if not acquired:
+            logger.warning("catalog ingestion skipped: lock held", extra={"lock": CATALOG_LOCK})
+            _print({"status": "skipped", "reason": "already running", "lock": CATALOG_LOCK})
+            return _exit_code("skipped")
+        result = run()
+    _print(result.__dict__ | {"status": result.status.value})
+    return _exit_code(result.status.value)
 
 
 def cmd_db_check(_: argparse.Namespace) -> int:
@@ -43,13 +68,13 @@ def cmd_ingest_musicbrainz(args: argparse.Namespace) -> int:
         return 2
     client = MusicBrainzClient(settings)
     try:
-        result = MusicBrainzIngestion(client, make_session_factory(), settings.release_types).run(
-            mbids
+        return _run_catalog_writer(
+            lambda: MusicBrainzIngestion(
+                client, make_session_factory(), settings.release_types
+            ).run(mbids)
         )
     finally:
         client.close()
-    _print(result.__dict__ | {"status": result.status.value})
-    return 0 if result.status.value != "failed" else 1
 
 
 def cmd_ingest_catalog(args: argparse.Namespace) -> int:
@@ -58,11 +83,11 @@ def cmd_ingest_catalog(args: argparse.Namespace) -> int:
 
     client = MusicBrainzClient(get_settings())
     try:
-        result = CatalogImport(client, make_session_factory()).run(args.query, limit=args.limit)
+        return _run_catalog_writer(
+            lambda: CatalogImport(client, make_session_factory()).run(args.query, limit=args.limit)
+        )
     finally:
         client.close()
-    _print(result.__dict__ | {"status": result.status.value})
-    return 0 if result.status.value != "failed" else 1
 
 
 def cmd_ingest_albums(args: argparse.Namespace) -> int:
@@ -73,20 +98,20 @@ def cmd_ingest_albums(args: argparse.Namespace) -> int:
     client = MusicBrainzClient(settings)
     try:
         ids = [uuid.UUID(a) for a in args.artist_id] if args.artist_id else None
-        result = AlbumCatalogIngestion(client, make_session_factory(), settings.release_types).run(
-            ids, limit=args.limit
+        return _run_catalog_writer(
+            lambda: AlbumCatalogIngestion(
+                client, make_session_factory(), settings.release_types
+            ).run(ids, limit=args.limit)
         )
     finally:
         client.close()
-    _print(result.__dict__ | {"status": result.status.value})
-    return 0 if result.status.value != "failed" else 1
 
 
 def cmd_ingest_spotify_catalog(args: argparse.Namespace) -> int:
     from app.jobs.runner import SPOTIFY_STORAGE_BLOCKED
 
     _print({"status": "blocked", "reason": SPOTIFY_STORAGE_BLOCKED})
-    return 2
+    return _exit_code("blocked")
 
 
 def cmd_ingest_apple_music_charts(args: argparse.Namespace) -> int:
@@ -106,14 +131,14 @@ def cmd_ingest_apple_music_charts(args: argparse.Namespace) -> int:
     finally:
         client.close()
     _print(result.__dict__)
-    return 0 if result.status != "failed" else 1
+    return _exit_code(result.status)
 
 
 def cmd_ingest_spotify(args: argparse.Namespace) -> int:
     from app.jobs.runner import SPOTIFY_STORAGE_BLOCKED
 
     _print({"status": "blocked", "reason": SPOTIFY_STORAGE_BLOCKED})
-    return 2
+    return _exit_code("blocked")
 
 
 def cmd_link_spotify(args: argparse.Namespace) -> int:
@@ -149,11 +174,11 @@ def cmd_jobs_list(_: argparse.Namespace) -> int:
 
 
 def cmd_jobs_run(args: argparse.Namespace) -> int:
-    from app.jobs.runner import JobStatus, run_job
+    from app.jobs.runner import EXIT_CODES, run_job
 
     outcome = run_job(args.name, get_settings(), make_session_factory(), dry_run=args.dry_run)
     _print({"job": outcome.job, "status": outcome.status.value, "detail": outcome.detail})
-    return 1 if outcome.status == JobStatus.FAILED else 0
+    return EXIT_CODES[outcome.status]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -215,7 +240,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
-    configure_logging(settings.log_level, settings.log_format)
+    # Logs go to stderr so stdout carries only the JSON result (parseable by a wrapper script).
+    configure_logging(settings.log_level, settings.log_format, stream=sys.stderr)
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

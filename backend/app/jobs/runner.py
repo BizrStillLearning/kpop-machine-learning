@@ -3,8 +3,10 @@
 Guarantees:
 - a job runs only if listed in SCHEDULER_ENABLED_JOBS;
 - jobs that depend on YouTube compliance are BLOCKED unless YOUTUBE_COMPLIANCE_APPROVED=true;
-- overlapping runs are prevented with a PostgreSQL advisory lock;
-- every run ends with a logged outcome (succeeded / failed / skipped / blocked);
+- overlapping runs are prevented with a PostgreSQL advisory lock; every job (and `kpop ingest`
+  command) that writes the catalog shares one lock, CATALOG_LOCK;
+- every run ends with a logged outcome (succeeded / partial / failed / skipped / blocked), and
+  the CLI maps each outcome to its own exit code (EXIT_CODES);
 - jobs are idempotent (upserts keyed by snapshot date; ranking runs supersede `is_latest`).
 """
 
@@ -12,7 +14,8 @@ from __future__ import annotations
 
 import logging
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -32,9 +35,24 @@ logger = logging.getLogger(__name__)
 
 class JobStatus(StrEnum):
     SUCCEEDED = "succeeded"
+    PARTIAL = "partial"  # ran, stored what it could, some records failed (see ingestion_runs)
     FAILED = "failed"
-    SKIPPED = "skipped"
-    BLOCKED = "blocked"
+    SKIPPED = "skipped"  # not run: not enabled, or the lock is held by another run
+    BLOCKED = "blocked"  # not run: blocked by compliance or a pending decision
+
+
+#: CLI exit code per outcome. 2 stays argparse's usage error.
+EXIT_CODES: dict[JobStatus, int] = {
+    JobStatus.SUCCEEDED: 0,
+    JobStatus.FAILED: 1,
+    JobStatus.PARTIAL: 3,
+    JobStatus.SKIPPED: 4,
+    JobStatus.BLOCKED: 5,
+}
+
+#: One lock for everything that writes the MusicBrainz catalog (artists, memberships, labels,
+#: albums, songs), so a scheduled job and a manual `kpop ingest` never interleave.
+CATALOG_LOCK = "catalog"
 
 
 @dataclass
@@ -60,6 +78,7 @@ class JobSpec:
     handler: Callable[[JobContext], dict[str, Any]]
     requires_youtube_compliance: bool = False
     blocked_reason: str | None = None  # permanently blocked until implemented/approved
+    lock: str | None = None  # advisory lock name; default: the job name
 
 
 def read_watchlist(path: str) -> list[str]:
@@ -223,21 +242,29 @@ JOBS: dict[str, JobSpec] = {
     spec.name: spec
     for spec in (
         JobSpec(
-            "musicbrainz_sync", "Refresh catalog metadata for watchlist artists", _musicbrainz_sync
+            "musicbrainz_sync",
+            "Refresh catalog metadata for watchlist artists",
+            _musicbrainz_sync,
+            lock=CATALOG_LOCK,
         ),
         JobSpec(
-            "catalog_sync", "Import/refresh K-pop groups + members (MusicBrainz)", _catalog_sync
+            "catalog_sync",
+            "Import/refresh K-pop groups + members (MusicBrainz)",
+            _catalog_sync,
+            lock=CATALOG_LOCK,
         ),
         JobSpec(
             "album_catalog_sync",
             "Albums + Cover Art Archive covers for catalog groups (MusicBrainz)",
             _album_catalog_sync,
+            lock=CATALOG_LOCK,
         ),
         JobSpec(
             "spotify_catalog_sync",
             "Link catalog artists/albums to Spotify (by IDs and UPC only)",
             _spotify_catalog_sync,
             blocked_reason=SPOTIFY_STORAGE_BLOCKED,
+            lock=CATALOG_LOCK,
         ),
         JobSpec(
             "spotify_snapshot",
@@ -272,6 +299,26 @@ def _lock_key(name: str) -> int:
     return zlib.crc32(f"kpop-job:{name}".encode())
 
 
+@contextmanager
+def advisory_lock(factory: sessionmaker[Session], name: str) -> Iterator[bool]:
+    """Try (never wait for) the session-level advisory lock `name`; yields whether it was taken.
+
+    The lock lives on one connection kept for the whole block (the session never commits before
+    the unlock, so the connection is not returned to the pool early). It is released on success,
+    on any exception, and by PostgreSQL itself when a killed process's connection closes.
+    """
+    with factory() as session:
+        acquired = session.execute(
+            text("SELECT pg_try_advisory_lock(:k)"), {"k": _lock_key(name)}
+        ).scalar_one()
+        try:
+            yield bool(acquired)
+        finally:
+            if acquired:
+                session.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _lock_key(name)})
+                session.commit()
+
+
 def run_job(
     name: str,
     settings: Settings,
@@ -296,16 +343,19 @@ def run_job(
         )
 
     ctx = JobContext(settings, factory, dry_run, now or datetime.now(UTC), clients or {})
-    with factory() as lock_session:
-        acquired = lock_session.execute(
-            text("SELECT pg_try_advisory_lock(:k)"), {"k": _lock_key(name)}
-        ).scalar_one()
+    lock = spec.lock or name
+    with advisory_lock(factory, lock) as acquired:
         if not acquired:
-            return _done(JobOutcome(name, JobStatus.SKIPPED, {"reason": "already running"}))
+            return _done(
+                JobOutcome(name, JobStatus.SKIPPED, {"reason": "already running", "lock": lock})
+            )
         try:
             logger.info("job started", extra={"job": name, "dry_run": dry_run})
             detail = spec.handler(ctx)
-            outcome = JobOutcome(name, JobStatus.SUCCEEDED, detail)
+            partial = detail.get("ingestion_status") == IngestionStatus.PARTIAL.value
+            outcome = JobOutcome(
+                name, JobStatus.PARTIAL if partial else JobStatus.SUCCEEDED, detail
+            )
         except JobFailed as exc:
             outcome = JobOutcome(name, JobStatus.FAILED, exc.detail)
         except AppError as exc:
@@ -314,9 +364,6 @@ def run_job(
         except Exception as exc:
             logger.exception("job crashed", extra={"job": name})
             outcome = JobOutcome(name, JobStatus.FAILED, {"error": type(exc).__name__})
-        finally:
-            lock_session.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _lock_key(name)})
-            lock_session.commit()
     return _done(outcome)
 
 

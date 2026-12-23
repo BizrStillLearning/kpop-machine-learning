@@ -51,9 +51,11 @@ class NormalizedAlbum:
     release_date: date | None
     track_count: int | None
     spotify_album_id: str | None
-    tracks: tuple[NormalizedTrack, ...]
+    # None = the source tracklist is missing or incomplete, so stored songs must not be touched.
+    tracks: tuple[NormalizedTrack, ...] | None
     barcode: str | None = None
     title_disambiguation: str | None = None
+    tracklist_issue: str | None = None  # why `tracks` is None
 
 
 def choose_representative_release(
@@ -150,7 +152,6 @@ def upsert_album(session: Session, artist: Artist, data: NormalizedAlbum) -> Alb
     album.musicbrainz_release_id = data.musicbrainz_release_id
     album.release_type = data.release_type
     album.release_date = data.release_date
-    album.track_count = data.track_count
     if data.barcode is not None:
         album.barcode = data.barcode
     if data.spotify_album_id and album.spotify_album_id != data.spotify_album_id:
@@ -164,15 +165,38 @@ def upsert_album(session: Session, artist: Artist, data: NormalizedAlbum) -> Alb
                 extra={"release_group": data.musicbrainz_release_group_id},
             )
     session.flush()
-    _sync_songs(session, album, data.tracks)
+    if _sync_songs(session, album, data):
+        album.track_count = data.track_count  # kept with the songs it describes
+        session.flush()
     return album
 
 
-def _sync_songs(session: Session, album: Album, tracks: tuple[NormalizedTrack, ...]) -> None:
+def _sync_songs(session: Session, album: Album, data: NormalizedAlbum) -> bool:
+    """Mirror the source tracklist onto the album's songs; False = stored songs left untouched.
+
+    Songs are only rewritten or deleted from a complete tracklist. A missing or incomplete one,
+    or an empty one while songs are stored, is never read as "the album has no tracks".
+    """
     existing = {
         song.track_number: song
         for song in session.execute(select(Song).where(Song.album_id == album.id)).scalars()
     }
+    reason = data.tracklist_issue
+    if reason is None and not data.tracks and existing:
+        reason = "source tracklist is empty"
+    if reason is not None or data.tracks is None:
+        logger.warning(
+            "tracklist not applied, stored songs kept: %s",
+            reason,
+            extra={
+                "album_id": str(album.id),
+                "release": data.musicbrainz_release_id,
+                "release_group": data.musicbrainz_release_group_id,
+                "songs_kept": len(existing),
+            },
+        )
+        return False
+    tracks = data.tracks
     for track in tracks:
         song = existing.get(track.track_number)
         if song is None:
@@ -186,5 +210,14 @@ def _sync_songs(session: Session, album: Album, tracks: tuple[NormalizedTrack, .
     positions = {t.track_number for t in tracks}
     stale = [n for n in existing if n not in positions]
     if stale:
+        logger.info(
+            "songs removed: track positions no longer on the source release",
+            extra={
+                "album_id": str(album.id),
+                "release": data.musicbrainz_release_id,
+                "removed_positions": sorted(stale),
+            },
+        )
         session.execute(delete(Song).where(Song.album_id == album.id, Song.track_number.in_(stale)))
     session.flush()
+    return True

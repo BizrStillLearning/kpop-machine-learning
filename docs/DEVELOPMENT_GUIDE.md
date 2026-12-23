@@ -298,7 +298,7 @@ python -m venv .venv                                 # sekali saja
 .\.venv\Scripts\kpop ingest albums --artist-id <UUID>             # album satu grup (cepat)
 .\.venv\Scripts\kpop ingest spotify-catalog                        # BLOCKED: tinjauan Spotify Developer Terms
 ```
-Semua perintah *idempotent* (aman diulang, tidak membuat duplikat). Sinkronisasi katalog mengikuti MusicBrainz, jadi membership, relasi label, dan lagu yang tidak lagi ditemukan di sumber **dihapus** dari database lokal. Buat backup terlebih dahulu ([LOCAL_BACKUP_GUIDE.md](LOCAL_BACKUP_GUIDE.md)). Data tersimpan di volume Docker, jadi tetap ada setelah restart. **Jangan** menjalankan `docker compose down -v`: opsi `-v` menghapus volume database.
+Semua perintah *idempotent* (aman diulang, tidak membuat duplikat). Sinkronisasi katalog mengikuti MusicBrainz, jadi membership, relasi label, dan lagu yang tidak lagi ditemukan di sumber **dihapus** dari database lokal. Lagu hanya dihapus bila tracklist sumber lengkap ([LOCAL_BACKUP_GUIDE.md §7](LOCAL_BACKUP_GUIDE.md)). Semua sinkronisasi katalog, baik job maupun `kpop ingest`, memakai satu lock bersama. Status dan exit code dijelaskan di [DEPLOYMENT.md](DEPLOYMENT.md). Buat backup terlebih dahulu ([LOCAL_BACKUP_GUIDE.md](LOCAL_BACKUP_GUIDE.md)). Data tersimpan di volume Docker, jadi tetap ada setelah restart. **Jangan** menjalankan `docker compose down -v`: opsi `-v` menghapus volume database.
 
 ### 10.4 Running the Application
 Gunakan dua terminal PowerShell terpisah dan biarkan keduanya tetap terbuka.

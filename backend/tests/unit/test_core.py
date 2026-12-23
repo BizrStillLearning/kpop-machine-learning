@@ -210,5 +210,5 @@ def test_spotify_storage_cli_commands_are_blocked(capsys) -> None:  # type: igno
     from app.cli import main
 
     for command in (["ingest", "spotify-catalog"], ["ingest", "spotify-snapshot"]):
-        assert main(command) == 2
+        assert main(command) == 5  # EXIT_CODES[BLOCKED]
         assert "IV.3.1.1" in capsys.readouterr().out
