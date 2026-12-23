@@ -44,6 +44,8 @@ Tidak butuh credential, sumber data baru, atau izin eksternal. Urutan berdasarka
 | L3 | Backup sebelum sync: perintah `pg_dump` ke file di luar repo, didokumentasikan sebagai langkah wajib sebelum `catalog_sync` dan `album_catalog_sync` | Sync bersifat mirror dan dapat menghapus baris (§4) | **Completed**: [`LOCAL_BACKUP_GUIDE.md`](LOCAL_BACKUP_GUIDE.md) |
 | L4 | Album Comparison: baris "Spotify popularity" dan "Followers artis" serta kartu grafiknya selalu kosong sejak Spotify menghapus kedua field (Feb 2026). Disclaimer dari backend berbahasa Inggris di UI berbahasa Indonesia | Tampilan lebih jujur dan konsisten | **Pending Decision**: menyembunyikan metrik Spotify menyentuh spesifikasi produk |
 
+**Backup Restore Verification** (milestone terpisah, di luar penomoran L): **Completed**. Backup dari L3 di-restore ke container sementara yang terisolasi, dan isinya identik dengan sumber. Lihat [`LOCAL_BACKUP_GUIDE.md`](LOCAL_BACKUP_GUIDE.md) §10. Prosedur pemulihan darurat (§11) belum diuji.
+
 ## 4. Scheduler Lokal: `catalog_sync` dan `album_catalog_sync`
 
 **Kebutuhan:** katalog terakhir disegarkan 15 Desember, dan rilis baru tidak masuk tanpa sync. Run sebelumnya memakan waktu sekitar 11–12 menit (`catalog_sync`) dan 15–45 menit (`album_catalog_sync`).
