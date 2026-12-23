@@ -106,7 +106,7 @@ Buat `.env` di root repo dengan isi berikut, lalu isi nilai yang kosong di edito
 ```dotenv
 APP_ENV=local
 DATABASE_URL=postgresql+psycopg://kpop:kpop_local_password@localhost:5433/kpop
-ALLOWED_ORIGINS=http://localhost:3000
+ALLOWED_ORIGINS=http://localhost:3001
 MUSICBRAINZ_USER_AGENT=NamaApp/0.1 ( kontak-anda )
 SPOTIFY_CLIENT_ID=
 SPOTIFY_CLIENT_SECRET=
@@ -119,7 +119,7 @@ Kredensial database di atas adalah kredensial lokal Docker dari `infra/docker-co
 | Variabel | Wajib? | Keterangan |
 | :--- | :--- | :--- |
 | `DATABASE_URL` | tidak | Default sudah menunjuk ke container lokal |
-| `ALLOWED_ORIGINS` | tidak | Origin frontend untuk CORS; default `http://localhost:3000` |
+| `ALLOWED_ORIGINS` | tidak | Origin frontend untuk CORS; default `http://localhost:3001` |
 | `MUSICBRAINZ_USER_AGENT` | ya, untuk impor katalog | Format `NamaApp/versi ( kontak )`; tanpa akun |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | untuk sinkronisasi Spotify | Lihat cara mendapatkannya di bawah |
 | `YOUTUBE_API_KEY` | untuk tes API YouTube | Fitur YouTube tetap nonaktif (PENDING compliance) |
@@ -180,7 +180,7 @@ Jalankan setiap layanan di terminal PowerShell terpisah, dengan urutan berikut.
    cd frontend
    npm run dev
    ```
-   Frontend berjalan di **http://localhost:3000**. Port ini ditetapkan di script `dev` (`next dev -p 3000`). Next.js tidak akan pindah ke port lain secara diam-diam. Bila port 3000 sudah dipakai program lain, `npm run dev` berhenti dengan pesan error (lihat Troubleshooting).
+   Frontend berjalan di **http://localhost:3001**. Port ini ditetapkan di script `dev` (`next dev -p 3001`). Port 3000 sengaja tidak dipakai karena sering terpakai aplikasi lain (mis. `gowa.exe` dari Coucou). Next.js tidak akan pindah ke port lain secara diam-diam. Bila port 3001 sudah dipakai program lain, `npm run dev` berhenti dengan pesan error (lihat Troubleshooting).
 4. **Scheduler / worker:** tidak ada proses worker permanen. Job dijalankan *on-demand*, misalnya `.\.venv\Scripts\kpop jobs run album_catalog_sync` dari folder `backend`. Job hanya berjalan bila namanya tercantum di `SCHEDULER_ENABLED_JOBS`. Penjadwalan cron dijelaskan di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Untuk penggunaan lokal, worker tidak perlu dijalankan.
 
 **Setelah komputer restart:** ulangi langkah 1–3. Instalasi, migrasi, dan impor data tidak perlu diulang, karena data tersimpan di volume Docker. Setelah `git pull` yang mengubah dependency atau migrasi, jalankan `pip install -e ".[dev]"`, `npm ci`, dan `alembic upgrade head`.
@@ -190,13 +190,13 @@ Jalankan setiap layanan di terminal PowerShell terpisah, dengan urutan berikut.
 ### Local Application URLs
 | Layanan | URL |
 | :--- | :--- |
-| Frontend | http://localhost:3000 |
-| Groups Directory | http://localhost:3000/groups |
-| Albums Catalog | http://localhost:3000/albums |
-| Album Detail | http://localhost:3000/albums/{id} |
-| Top Albums This Month | http://localhost:3000/rankings |
-| Album Comparison | http://localhost:3000/compare |
-| Album Sales Prediction | http://localhost:3000/predictions |
+| Frontend | http://localhost:3001 |
+| Groups Directory | http://localhost:3001/groups |
+| Albums Catalog | http://localhost:3001/albums |
+| Album Detail | http://localhost:3001/albums/{id} |
+| Top Albums This Month | http://localhost:3001/rankings |
+| Album Comparison | http://localhost:3001/compare |
+| Album Sales Prediction | http://localhost:3001/predictions |
 | Backend API | http://localhost:8000/api/v1 |
 | API documentation (Swagger) | http://localhost:8000/docs |
 | Health check | http://localhost:8000/api/v1/health |
@@ -218,7 +218,7 @@ Jalankan setiap layanan di terminal PowerShell terpisah, dengan urutan berikut.
 ### Troubleshooting
 | Gejala | Solusi |
 | :--- | :--- |
-| `Port 3000 is already in use by another program` | `npm run dev` sengaja berhenti, tidak pindah ke 3001. Cari pemakainya: `netstat -ano \| findstr :3000`, lalu `Get-Process -Id <PID>` dan `Get-CimInstance Win32_Process -Filter "ProcessId=<PID>" \| Select Name,CommandLine`. Bila itu dev server lama proyek ini (`node.exe ... kpop-machine-learning\frontend\...next...`), hentikan dengan `Stop-Process -Id <PID>`. Bila itu aplikasi lain (mis. `gowa.exe` dari Coucou, yang memakai `127.0.0.1:3000`), tutup aplikasi itu dengan cara normalnya atau ubah port-nya di pengaturan aplikasi tersebut. Bila tidak bisa, jalankan frontend sementara secara eksplisit dengan `npx next dev -p 3002` dan tambahkan `http://localhost:3002` ke `ALLOWED_ORIGINS` |
+| `Port 3001 is already in use by another program` | `npm run dev` sengaja berhenti, tidak pindah ke port lain. Cari pemakainya: `netstat -ano \| findstr :3001`, lalu `Get-Process -Id <PID>` dan `Get-CimInstance Win32_Process -Filter "ProcessId=<PID>" \| Select Name,CommandLine`. Bila itu dev server lama proyek ini (`node.exe ... kpop-machine-learning\frontend\...next...`), hentikan dengan `Stop-Process -Id <PID>`. Bila itu aplikasi lain, tutup aplikasi itu dengan cara normalnya atau ubah port-nya di pengaturan aplikasi tersebut. Bila tidak bisa, jalankan frontend sementara secara eksplisit dengan `npx next dev -p 3002` dan tambahkan `http://localhost:3002` ke `ALLOWED_ORIGINS` |
 | Database connection error (`kpop db-check` → `unavailable`) | Pastikan Docker Desktop berjalan dan `docker ps` menampilkan `kpop-postgres` *healthy*. Port harus 5433. Periksa `DATABASE_URL` dan `docker logs kpop-postgres` |
 | Missing environment variables | Pesan seperti `MUSICBRAINZ_USER_AGENT is required` berarti variabel itu belum diisi di `.env`. Baris `KEY=` kosong dianggap tidak diisi. Cek dengan perintah di Environment Configuration |
 | Spotify `400 invalid_client` | Client ID/Secret salah, sudah di-*rotate*, atau app dihapus. Salin ulang dari Spotify Dashboard → app → *Settings*, perbarui `.env`, restart backend. Verifikasi dengan `.\.venv\Scripts\pytest tests/live -m live` dari folder `backend` |
